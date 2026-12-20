@@ -5,6 +5,7 @@ import HeadphoneMotion, { HeadphoneMotionSample, SensorLocation } from '../../mo
 import { analyzeRun } from '../analysis/run';
 import { analyzeSession } from '../analysis/session';
 import { currentActivity, findRuns, Activity } from '../analysis/segmentation';
+import { LiveEdge } from '../analysis/liveEdge';
 import { lateralSignal } from '../analysis/turns';
 import { GpsPoint, MotionSample, RunAnalysis, SessionSummary } from '../analysis/types';
 import { appendRaw, saveSummary } from '../storage/sessions';
@@ -26,6 +27,8 @@ export type RecorderState = {
   gpsAccuracy: number | null;
   /** Inclinaison latérale actuelle (degrés, positive à droite) */
   liveEdge: number;
+  /** true pendant la calibration « skis à plat » */
+  calibrating: boolean;
   speedKmh: number;
   runs: RunAnalysis[];
   liveTurns: number;
@@ -44,6 +47,7 @@ let state: RecorderState = {
   gpsReady: false,
   gpsAccuracy: null,
   liveEdge: 0,
+  calibrating: false,
   speedKmh: 0,
   runs: [],
   liveTurns: 0,
@@ -73,6 +77,8 @@ let lastRunEnd = 0;
 let elapsedBefore = 0;
 let resumedAt = 0;
 let timers: ReturnType<typeof setInterval>[] = [];
+const liveEdge = new LiveEdge();
+let liveAngle = 0;
 
 const recording = () => state.status === 'recording';
 
@@ -88,6 +94,7 @@ function onMotion(s: HeadphoneMotionSample) {
   if (state.sensorLocation !== s.sensorLocation) set({ sensorLocation: s.sensorLocation });
   if (!recording()) return;
   const m: MotionSample = { t, gx: s.gravX, gy: s.gravY, gz: s.gravZ, rx: s.rotX, ry: s.rotY, rz: s.rotZ, ax: s.accX, ay: s.accY, az: s.accZ };
+  liveAngle = liveEdge.push(m);
   motion.push(m);
   pendingMotion.push(m);
 }
@@ -152,9 +159,7 @@ async function stopLocation() {
 function tickLive() {
   const now = Date.now() / 1000;
   const elapsed = elapsedBefore + (recording() ? now - resumedAt : 0);
-  const recent = motion.slice(-25 * 15);
-  const lat = recent.length > 60 ? lateralSignal(recent) : null;
-  set({ elapsed, activity: currentActivity(gps), liveEdge: lat ? lat.angle[lat.angle.length - 1] : 0 });
+  set({ elapsed, activity: currentActivity(gps), liveEdge: liveAngle, calibrating: liveEdge.calibrating });
 }
 
 function tickRuns() {
@@ -213,11 +218,20 @@ export async function start(): Promise<boolean> {
   lastRunEnd = 0;
   elapsedBefore = 0;
   resumedAt = Date.now() / 1000;
+  liveEdge.calibrate();
+  liveAngle = 0;
   const id = new Date().toISOString().replace(/[:.]/g, '-');
   set({ status: 'recording', sessionId: id, startedAt: Date.now() / 1000, runs: [], liveTurns: 0, elapsed: 0 });
   await startLocation();
   timers = [setInterval(tickLive, 250), setInterval(tickRuns, 5000), setInterval(flush, 10000)];
   return true;
+}
+
+/** Recalibre la position « skis à plat » (rester immobile 1,5 s). */
+export function recalibrate() {
+  liveEdge.calibrate();
+  liveAngle = 0;
+  set({ calibrating: true, liveEdge: 0 });
 }
 
 export async function pause() {

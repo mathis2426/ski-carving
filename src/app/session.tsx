@@ -7,7 +7,7 @@ import Svg, { Circle } from 'react-native-svg';
 
 import { Chairlift, EdgeGauge, PisteTrace, RidgeFooter } from '../components/illustrations';
 import { BackButton, Label } from '../components/ui';
-import { pause, resume, stop } from '../recording/recorder';
+import { pause, recalibrate, resume, stop } from '../recording/recorder';
 import { useRecorder } from '../recording/useRecorder';
 import { C, F, fmtDuration, fmtTime } from '../theme';
 
@@ -150,12 +150,17 @@ export default function Session() {
           <Text style={st.muted}>
             {!rec.sensorConnected
               ? 'AirPod déconnecté : vérifie l\'écouteur'
-              : Math.abs(edge) < 5
+              : rec.calibrating
+                ? 'Calibration : reste immobile, skis à plat…'
+                : Math.abs(edge) < 5
                 ? 'ski à plat'
                 : `sur la carre ${edge > 0 ? 'droite' : 'gauche'}`}
           </Text>
         </View>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 18 }}>
+        <Pressable accessibilityRole="button" onPress={recalibrate} style={st.calib} hitSlop={6}>
+          <Text style={st.calibText}>Recalibrer (skis à plat)</Text>
+        </Pressable>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
           <View style={st.stat}>
             <Text style={st.statValue}>{rec.runs.length}</Text>
             <Text style={st.statLabel}>descentes</Text>
@@ -206,4 +211,6 @@ const st = StyleSheet.create({
   advice: { backgroundColor: C.card, borderRadius: 22, paddingVertical: 14, paddingHorizontal: 16 },
   body: { fontFamily: F.regular, fontSize: 15, lineHeight: 22, color: C.text },
   error: { fontFamily: F.medium, fontSize: 14, color: C.danger, textAlign: 'center' },
+  calib: { alignSelf: 'center', minHeight: 44, paddingHorizontal: 16, justifyContent: 'center' },
+  calibText: { fontFamily: F.semibold, fontSize: 14, color: C.accent },
 });

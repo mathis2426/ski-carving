@@ -2,6 +2,7 @@
  * Simule une journée (télésiège + descente avec virages connus) et vérifie que l'analyse
  * retrouve les bons chiffres. Lancer : npx tsx scripts/simulate.ts
  */
+import { LiveEdge } from '../src/analysis/liveEdge';
 import { analyzeSession } from '../src/analysis/session';
 import { GpsPoint, MotionSample } from '../src/analysis/types';
 
@@ -97,4 +98,26 @@ if (r) {
   console.log('Conseils :', r.advice);
 }
 if (fails.length) { console.error(`\n${fails.length} vérification(s) en échec`); process.exit(1); }
+
+// ---- Angle en direct : rester incliné à 60° ne doit pas faire redescendre l'angle vers 0.
+{
+  const le = new LiveEdge();
+  le.calibrate();
+  let out = 0;
+  const vals: number[] = [];
+  for (let i = 0; i < 25 * 20; i++) {
+    const t = i / 25;
+    // 2 s à plat, puis bascule à droite jusqu'à 60° en 1 s (avec rotation vers la droite), puis maintien 17 s.
+    const edge = t < 2 ? 0 : Math.min(60, (t - 2) * 60);
+    const R = mul(Ry(rad(edge)), mount);
+    const g = mv(tr(R), [0, 0, -1]);
+    const yaw = t >= 2 && t < 3 ? -0.8 : 0;
+    const w = mv(tr(R), [0, 0, yaw]);
+    out = le.push({ t, gx: g[0], gy: g[1], gz: g[2], rx: w[0], ry: w[1], rz: w[2], ax: 0, ay: 0, az: 0 });
+    vals.push(out);
+  }
+  const ok = Math.abs(out - 60) <= 3;
+  console.log(`${ok ? 'OK ' : 'ÉCHEC'} angle en direct maintenu à 60° après 17 s : ${out.toFixed(1)}`);
+  if (!ok) process.exit(1);
+}
 console.log('\nToutes les vérifications passent.');
