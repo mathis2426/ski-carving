@@ -20,6 +20,8 @@ export class LiveEdge {
   private sxy = 0;
   private corr = 0;
   private ema = 0;
+  /** Dernier axe de roulis (dans la base e1, e2), pour garder la même orientation d'un échantillon à l'autre */
+  private axis: [number, number] | null = null;
   /** Durée de la calibration (s) */
   static CALIB_S = 1.5;
 
@@ -29,6 +31,7 @@ export class LiveEdge {
     this.calib = [];
     this.ref = null;
     this.sxx = this.syy = this.sxy = this.corr = this.ema = 0;
+    this.axis = null;
   }
 
   get calibrating() {
@@ -64,7 +67,16 @@ export class LiveEdge {
       angle = deg(Math.acos(Math.max(-1, Math.min(1, dot(g, this.ref)))));
     } else {
       const a = 0.5 * Math.atan2(2 * this.sxy, this.sxx - this.syy);
-      const proj = x * Math.cos(a) + y * Math.sin(a);
+      let ax = Math.cos(a);
+      let ay = Math.sin(a);
+      // L'axe principal n'a pas de sens : près de ±90° il bascule d'un côté à l'autre au gré du bruit,
+      // ce qui inverserait le signe de l'angle. On garde l'orientation la plus proche de la précédente.
+      if (this.axis && ax * this.axis[0] + ay * this.axis[1] < 0) {
+        ax = -ax;
+        ay = -ay;
+      }
+      this.axis = [ax, ay];
+      const proj = x * ax + y * ay;
       // La gravité pointe vers le sol : rotation positive autour d'elle = virage à droite.
       const yaw = dot([s.rx, s.ry, s.rz], g);
       this.corr = this.corr * 0.999 + proj * yaw;

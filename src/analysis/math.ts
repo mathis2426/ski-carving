@@ -72,7 +72,7 @@ export function haversine(lat1: number, lon1: number, lat2: number, lon2: number
   const dp = p2 - p1;
   const dl = ((lon2 - lon1) * Math.PI) / 180;
   const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(a));
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
 }
 
 /** Cap (degrés, 0 = nord) du point 1 vers le point 2. */
@@ -86,4 +86,4 @@ export function bearing(lat1: number, lon1: number, lat2: number, lon2: number):
 }
 
 /** Différence d'angle signée dans [-180, 180]. */
-export const angleDiff = (a: number, b: number) => ((b - a + 540) % 360) - 180;
+export const angleDiff = (a: number, b: number) => ((((b - a) % 360) + 540) % 360) - 180;

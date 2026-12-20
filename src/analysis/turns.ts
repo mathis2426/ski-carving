@@ -7,6 +7,8 @@ export const TURNS = {
   smoothS: 0.35,
   /** Inclinaison minimale (degrés) pour compter un virage */
   minEdge: 10,
+  /** En dessous de cette inclinaison (degrés), le ski est considéré à plat : hors du virage */
+  flatEdge: 3,
   /** Durée minimale d'un virage (s) */
   minDuration: 0.45,
   /** Angle de carre minimal (degrés) pour un virage carvé */
@@ -79,6 +81,10 @@ export function detectTurns(lat: Lateral, gps: GpsPoint[]): Turn[] {
   const { t, angle, yawRate } = lat;
   let segStart = 0;
   const flush = (a: number, b: number) => {
+    // Le temps passé à plat (arrêt, traversée) avant ou après le virage n'en fait pas partie :
+    // sinon il allonge sa durée (rythme faussé) et fausse la vitesse utilisée pour le carvé.
+    while (a < b && Math.abs(angle[a]) < TURNS.flatEdge) a++;
+    while (b > a && Math.abs(angle[b]) < TURNS.flatEdge) b--;
     if (b - a < 2) return;
     const duration = t[b] - t[a];
     let peak = 0;
@@ -88,7 +94,8 @@ export function detectTurns(lat: Lateral, gps: GpsPoint[]): Turn[] {
     let expected = 0;
     const v = Math.max(3, speedAt(gps, (t[a] + t[b]) / 2) ?? 10);
     for (let i = a + 1; i <= b; i++) {
-      const dti = t[i] - t[i - 1];
+      // Un trou dans les données (AirPod déconnecté) ne doit pas compter comme une rotation.
+      const dti = Math.min(t[i] - t[i - 1], 0.2);
       heading += yawRate[i] * dti;
       // Virage carvé : la courbe suit l'inclinaison, rotation = g · tan(carre) / vitesse.
       expected += (9.81 * Math.tan((Math.min(Math.abs(angle[i]), 70) * Math.PI) / 180) / v) * dti;

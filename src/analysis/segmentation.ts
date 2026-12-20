@@ -28,13 +28,29 @@ function windowStats(points: GpsPoint[], i: number, half: number): Window | null
   let b = i;
   while (a > 0 && t - points[a - 1].t <= half) a--;
   while (b < points.length - 1 && points[b + 1].t - t <= half) b++;
-  const p = points[a];
-  const q = points[b];
-  const dt = q.t - p.t;
-  if (dt < 3 || p.alt == null || q.alt == null) return null;
+  const dt = points[b].t - points[a].t;
+  if (dt < 3) return null;
+  // L'iPhone n'a pas toujours l'altitude : on prend les premiers et derniers points de la fenêtre qui l'ont.
+  const ia = firstWithAlt(points, a, b);
+  const ib = lastWithAlt(points, a, b);
+  if (ia < 0 || ib < 0) return null;
+  const p = points[ia];
+  const q = points[ib];
+  const dtAlt = q.t - p.t;
+  if (dtAlt < 3 || dtAlt < dt / 2) return null;
   let dist = 0;
   for (let k = a + 1; k <= b; k++) dist += haversine(points[k - 1].lat, points[k - 1].lon, points[k].lat, points[k].lon);
-  return { vz: (q.alt - p.alt) / dt, speed: dist / dt };
+  return { vz: (q.alt! - p.alt!) / dtAlt, speed: dist / dt };
+}
+
+function firstWithAlt(points: GpsPoint[], a: number, b: number): number {
+  for (let k = a; k <= b; k++) if (points[k].alt != null) return k;
+  return -1;
+}
+
+function lastWithAlt(points: GpsPoint[], a: number, b: number): number {
+  for (let k = b; k >= a; k--) if (points[k].alt != null) return k;
+  return -1;
 }
 
 /** Activité à chaque point GPS. */
@@ -51,7 +67,11 @@ export function classify(points: GpsPoint[]): Activity[] {
 /** Activité actuelle d'après les dernières secondes de GPS (pour l'écran en direct). */
 export function currentActivity(points: GpsPoint[]): Activity {
   if (points.length < 3) return 'stop';
-  const recent = points.filter((p) => points[points.length - 1].t - p.t <= SEGMENT.window);
+  // Seule la fin compte : on ne parcourt pas toute la journée à chaque rafraîchissement.
+  const last = points[points.length - 1].t;
+  let from = points.length - 1;
+  while (from > 0 && last - points[from - 1].t <= SEGMENT.window) from--;
+  const recent = points.slice(from);
   const w = windowStats(recent, recent.length - 1, SEGMENT.window);
   if (!w) return 'stop';
   if (w.vz <= SEGMENT.descentVz && w.speed >= SEGMENT.descentSpeed) return 'descent';
@@ -91,9 +111,9 @@ export function findRuns(points: GpsPoint[]): [number, number][] {
   return merged
     .filter(([a, b]) => {
       const dur = points[b].t - points[a].t;
-      const altA = points[a].alt;
-      const altB = points[b].alt;
-      const drop = altA != null && altB != null ? altA - altB : 0;
+      const ia = firstWithAlt(points, a, b);
+      const ib = lastWithAlt(points, a, b);
+      const drop = ia >= 0 && ib >= 0 ? points[ia].alt! - points[ib].alt! : 0;
       return dur >= SEGMENT.minDuration && drop >= SEGMENT.minDrop;
     })
     .map(([a, b]) => [points[a].t, points[b].t]);
