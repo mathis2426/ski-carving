@@ -35,7 +35,8 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "test:analyse": "tsx scripts/simulate.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "tsx scripts/tests/index.ts && tsx scripts/simulate.ts"
   },
   "private": true
 }
