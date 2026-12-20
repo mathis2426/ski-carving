@@ -1,7 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
 import { haversine } from '../analysis/math';
-import { HttpError, fetchJson } from '../net';
+import { fetchJson } from '../net';
 import { overpassError, overpassQuery, parseOverpass } from './osm';
 import { SkiMap } from './types';
 
@@ -58,7 +58,12 @@ export async function cachedMap(lat: number, lon: number): Promise<SkiMap | null
 export async function downloadMap(lat: number, lon: number): Promise<SkiMap> {
   const body = `data=${encodeURIComponent(overpassQuery(lat, lon, RADIUS_M))}`;
   let lastError: unknown = null;
-  for (const url of ENDPOINTS) {
+  // Les serveurs publics sont souvent saturés (502, page d'erreur au lieu du JSON, délai dépassé) :
+  // on essaie les suivants, et on refait un tour après une courte pause.
+  const tries = [...ENDPOINTS, ...ENDPOINTS];
+  for (let i = 0; i < tries.length; i++) {
+    const url = tries[i];
+    if (i === ENDPOINTS.length) await new Promise((r) => setTimeout(r, 4000));
     let json: unknown;
     try {
       json = await fetchJson(
@@ -68,8 +73,9 @@ export async function downloadMap(lat: number, lon: number): Promise<SkiMap> {
       );
     } catch (e) {
       lastError = e;
-      if (e instanceof HttpError) continue;
-      break;
+      // Seule une vraie coupure réseau (TypeError de fetch) arrête tout : les autres serveurs n'y changeraient rien.
+      if (isOffline(e)) break;
+      continue;
     }
     const remark = overpassError(json);
     if (remark) {
@@ -86,6 +92,11 @@ export async function downloadMap(lat: number, lon: number): Promise<SkiMap> {
     return map;
   }
   throw lastError ?? new Error('Aucun serveur OpenStreetMap disponible');
+}
+
+/** fetch lève une TypeError quand il n'y a pas de réseau ; un JSON illisible (SyntaxError) ou un délai (AbortError) viennent du serveur. */
+export function isOffline(e: unknown): boolean {
+  return e instanceof TypeError;
 }
 
 const inFlight = new Map<string, Promise<SkiMap | null>>();
