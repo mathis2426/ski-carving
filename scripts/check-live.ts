@@ -5,11 +5,13 @@
  * - OpenStreetMap (Overpass) : pistes et remontées des stations des Alpes du Sud, avec la part
  *   de pistes qui ont un nom et une couleur (ce que l'app pourra afficher)
  */
-import { parseOverpass, overpassQuery } from '../src/pistes/osm';
+import { overpassError, parseOverpass, overpassQuery } from '../src/pistes/osm';
 import { SKIRADAR_URL, parseStations, Station } from '../src/stations/skiradar';
 import { parseWeather, weatherUrl } from '../src/weather/openMeteo';
 
 const UA = { 'User-Agent': 'SkiCarving/1.0 (verification des donnees)', Accept: 'application/json' };
+// Chaque requête est coupée au bout de 40 s : un serveur Overpass saturé ne doit pas bloquer toute la vérification.
+const T = () => AbortSignal.timeout(40_000);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const ENDPOINTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 
@@ -19,12 +21,18 @@ async function overpass(lat: number, lon: number, radius: number) {
   for (let attempt = 0; attempt < 2; attempt++)
     for (const url of ENDPOINTS) {
       try {
-        const res = await fetch(url, { method: 'POST', headers: { ...UA, 'Content-Type': 'application/x-www-form-urlencoded' }, body });
+        const res = await fetch(url, { method: 'POST', headers: { ...UA, 'Content-Type': 'application/x-www-form-urlencoded' }, body, signal: T() });
         if (!res.ok) {
           last = `${url} : HTTP ${res.status}`;
           continue;
         }
-        return { map: parseOverpass(await res.json(), { lat, lon }, radius, Date.now() / 1000), url };
+        const json = await res.json();
+        const err = overpassError(json);
+        if (err) {
+          last = `${url} : ${err}`;
+          continue;
+        }
+        return { map: parseOverpass(json, { lat, lon }, radius, Date.now() / 1000), url };
       } catch (e) {
         last = `${url} : ${String(e)}`;
       }
@@ -37,18 +45,18 @@ async function main() {
   let failures = 0;
 
   // ---- SkiRadar
-  const res = await fetch(`${SKIRADAR_URL}&page=1`, { headers: UA });
+  const res = await fetch(`${SKIRADAR_URL}&page=1`, { headers: UA, signal: T() });
   const json = await res.json();
   const all = parseStations(json);
   console.log(`SkiRadar : HTTP ${res.status}, ${all.length} stations en France, ${all.filter((s) => s.bulletin).length} avec bulletin du jour`);
   if (all.length < 100) failures++;
 
-  const south: Station[] = parseStations(await (await fetch(`${SKIRADAR_URL}&massif=alpes-du-sud`, { headers: UA })).json());
+  const south: Station[] = parseStations(await (await fetch(`${SKIRADAR_URL}&massif=alpes-du-sud`, { headers: UA, signal: T() })).json());
   console.log(`Alpes du Sud : ${south.length} stations`);
 
   // ---- Open-Meteo
   const sc = all.find((s) => s.id === 'serre-chevalier') ?? south[0];
-  const wRes = await fetch(weatherUrl(sc.lat, sc.lon, sc.altBas, sc.altSommet), { headers: UA });
+  const wRes = await fetch(weatherUrl(sc.lat, sc.lon, sc.altBas, sc.altSommet), { headers: UA, signal: T() });
   const w = parseWeather(await wRes.json(), Date.now() / 1000);
   console.log(
     `Open-Meteo (${sc.name}) : HTTP ${wRes.status}, pied ${w?.base.now.temp} °C à ${w?.base.elevation} m, sommet ${w?.top?.now.temp} °C à ${w?.top?.elevation} m, isotherme ${w?.freezingM} m, ${w?.hours.length} heures, ${w?.days.length} jours`,
@@ -58,7 +66,15 @@ async function main() {
   // ---- OpenStreetMap, station par station (rayon 3 km autour du centre de la station)
   console.log('\nStation | pistes | avec nom | avec couleur | remontées | serveur');
   let okStations = 0;
+  let done = 0;
+  // Au plus 14 min de requêtes Overpass (le job est coupé à 20 min) : on publie ce qu'on a.
+  const deadline = Date.now() + 14 * 60_000;
   for (const s of south) {
+    if (Date.now() > deadline) {
+      console.log(`… arrêt après ${done} stations (temps écoulé)`);
+      break;
+    }
+    done++;
     try {
       const { map, url } = await overpass(s.lat, s.lon, 3000);
       const n = map.pistes.length;
@@ -72,7 +88,7 @@ async function main() {
     }
     await sleep(1500);
   }
-  console.log(`\n${okStations}/${south.length} stations avec des pistes dans OpenStreetMap`);
+  console.log(`\n${okStations}/${done} stations vérifiées (${south.length} au total) avec des pistes dans OpenStreetMap`);
   if (okStations === 0) failures++;
   process.exit(failures ? 1 : 0);
 }
