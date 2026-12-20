@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Line, Path, Rect } from 'react-native-svg';
 
 import { RunAnalysis } from '../../../analysis/types';
+import { runLabel } from '../../../pistes/match';
 import { PisteTrace, SkiAngle } from '../../../components/illustrations';
 import { BackButton, Card, Chevron, Label, Tile } from '../../../components/ui';
 import { useRecorder } from '../../../recording/useRecorder';
@@ -49,7 +50,9 @@ export default function RunScreen() {
   const weak = r.edgeLeft < r.edgeRight ? 'gauche' : 'droite';
   const mapW = width - 40;
   const mapH = Math.max(320, Math.min(520, 120 + r.turns.length * 14));
-  const subtitle = [session?.place, fmtDate(r.start), fmtTime(r.start), fmtDuration(r.durationS)].filter(Boolean).join(' · ');
+  const dayRun = live ? null : session?.day?.runs.find((d) => d.run === r.index) ?? null;
+  const piste = dayRun ? runLabel(dayRun) : null;
+  const subtitle = [piste ?? session?.day?.station ?? session?.place, fmtDate(r.start), fmtTime(r.start), fmtDuration(r.durationS)].filter(Boolean).join(' · ');
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32, paddingHorizontal: 20, gap: 16 }}>

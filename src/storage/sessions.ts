@@ -2,7 +2,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 
 import { GpsPoint, MotionSample, SessionSummary } from '../analysis/types';
 import { cleanPlace } from '../theme';
-import { GPS_HEADER, MOTION_HEADER, gpsLines, motionLines } from './csv';
+import { GPS_HEADER, MOTION_HEADER, gpsLines, motionLines, parseGpsCsv } from './csv';
 
 const root = () => {
   const dir = new Directory(Paths.document, 'sessions');
@@ -98,4 +98,15 @@ export async function listSessions(): Promise<SessionSummary[]> {
     if (s) out.push(s);
   }
   return out.sort((a, b) => b.startedAt - a.startedAt);
+}
+
+/** Points GPS bruts d'une sortie (pour la carte de la journée et la reconnaissance des pistes). */
+export async function loadGps(id: string): Promise<GpsPoint[]> {
+  const f = new File(root(), id, 'gps.csv');
+  if (!f.exists) return [];
+  try {
+    return parseGpsCsv(await f.text());
+  } catch {
+    return [];
+  }
 }

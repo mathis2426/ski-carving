@@ -51,3 +51,26 @@ export const fmtNum = (x: number, d = 0) => x.toFixed(d).replace('.', ',');
 
 /** Nom de lieu saisi à la main : espaces normalisés, 40 caractères max, null si vide. */
 export const cleanPlace = (place: string) => place.trim().replace(/\s+/g, ' ').slice(0, 40).trim() || null;
+
+/** Couleurs des pistes (losanges, tracés) ; la noire a un liseré clair sur fond sombre. */
+export const PISTE: Record<'verte' | 'bleue' | 'rouge' | 'noire' | 'inconnue', string> = {
+  verte: '#12B76A',
+  bleue: '#2E90FA',
+  rouge: '#F04438',
+  noire: '#0B0F14',
+  inconnue: '#46607F',
+};
+
+/** Couleurs des pistes dessinées sur la neige (carte de la journée). */
+export const PISTE_ON_SNOW: Record<'verte' | 'bleue' | 'rouge' | 'noire' | 'inconnue', string> = {
+  verte: '#16A34A',
+  bleue: '#2563EB',
+  rouge: '#DC2626',
+  noire: '#111827',
+  inconnue: '#64748B',
+};
+
+export const pisteFr = (c: 'verte' | 'bleue' | 'rouge' | 'noire' | 'inconnue') => (c === 'inconnue' ? 'piste' : `piste ${c}`);
+
+/** Distance lisible : « 850 m », « 2,1 km ». */
+export const fmtDist = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${fmtNum(m / 1000, 1)} km`);

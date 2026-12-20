@@ -1,0 +1,24 @@
+# Vérifie les vraies sources de données (stations, météo, pistes OpenStreetMap).
+# Se lance à la main depuis l'onglet Actions de GitHub (« Run workflow »), ou tout seul sur les branches de travail.
+name: Vérifier les données (pistes, météo, stations)
+
+on:
+  workflow_dispatch:
+  # Aussi à chaque changement des modules de données sur une branche de travail.
+  push:
+    branches: ['claude/**']
+    paths: ['src/pistes/**', 'src/stations/**', 'src/weather/**', 'scripts/check-live.ts', '.github/workflows/data-check.yml']
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Sources de données
+        run: npm run check:live

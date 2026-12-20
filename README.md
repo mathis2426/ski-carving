@@ -32,12 +32,16 @@ App iPhone pour analyser ton niveau de ski, surtout le carving, avec un AirPod f
 ## Installer l'app sur ton iPhone (sans Mac)
 
 1. À chaque push sur `main`, GitHub compile l'app sur un Mac (onglet **Actions**, workflow
-   « Build iOS (IPA pour SideStore) », environ 15 à 25 minutes). Tu peux aussi le lancer à la main avec
-   **Run workflow**.
-2. Sur ton iPhone, ouvre la dernière exécution réussie dans Safari (connecté à GitHub), puis télécharge
-   l'artefact **SkiCarving-ipa**. Tu obtiens un `.zip` : ouvre-le dans l'app Fichiers pour récupérer `SkiCarving.ipa`.
-3. Dans SideStore, onglet **My Apps**, appuie sur **+** et choisis `SkiCarving.ipa`.
+   « Build iOS (IPA pour SideStore) », environ 15 à 25 minutes), puis la publie dans une **Release**
+   (version `1.0.<numéro du run>`) avec le fichier `sidestore.json`.
+2. **Une seule fois** : dans SideStore, onglet **Sources**, appuie sur **+** et colle
+   `https://github.com/mathis2426/ski-carving/releases/latest/download/sidestore.json`.
+   Ski Carving apparaît dans la source : installe-la depuis là.
+3. Ensuite, chaque nouvelle version apparaît dans SideStore comme une mise à jour (onglet **My Apps**).
 4. SideStore la rafraîchit tous les 7 jours (contrainte de l'identifiant Apple gratuit).
+
+Sans SideStore Sources : chaque Release contient aussi `SkiCarving.ipa` à télécharger directement.
+`scripts/sidestore-source.mjs` génère la source (format AltStore/SideStore).
 
 ## Structure
 

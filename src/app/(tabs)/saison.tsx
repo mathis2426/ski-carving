@@ -3,13 +3,13 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensio
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
-import { LEVELS, levelOf } from '../analysis/session';
-import { MountainChart } from '../components/illustrations';
-import { BackButton, Card, Chevron, Label, Tile } from '../components/ui';
-import { SessionSummary } from '../analysis/types';
-import { deleteSession, renameSession } from '../storage/sessions';
-import { useSessions } from '../storage/useSessions';
-import { C, F, fmtDate } from '../theme';
+import { LEVELS, levelOf } from '../../analysis/session';
+import { MountainChart } from '../../components/illustrations';
+import { Card, Chevron, Label, Tile } from '../../components/ui';
+import { SessionSummary } from '../../analysis/types';
+import { deleteSession, renameSession } from '../../storage/sessions';
+import { useSessions } from '../../storage/useSessions';
+import { C, F, fmtDate } from '../../theme';
 
 const titleOf = (s: SessionSummary) => [s.place, fmtDate(s.startedAt)].filter(Boolean).join(' · ');
 
@@ -66,9 +66,8 @@ export default function Progression() {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32, paddingHorizontal: 20, gap: 16 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 32, paddingHorizontal: 20, gap: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <BackButton />
         <Text style={st.h1}>Ta saison</Text>
       </View>
 

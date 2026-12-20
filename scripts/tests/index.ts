@@ -8,6 +8,8 @@ import './day.test';
 import './csv.test';
 import './share.test';
 import './recovery.test';
+import './pistes.test';
+import './conditions.test';
 import { run } from './harness';
 
 run();

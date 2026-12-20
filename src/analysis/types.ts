@@ -79,6 +79,8 @@ export type RunAnalysis = {
 };
 
 export type SessionSummary = {
+  /** Pistes et remontées de la journée (absent pour les anciennes sorties, calculé ensuite) */
+  day?: import('../pistes/types').DayInfo;
   id: string;
   startedAt: number;
   endedAt: number;
