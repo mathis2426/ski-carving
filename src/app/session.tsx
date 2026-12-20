@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { Chairlift, EdgeGauge, PisteTrace, RidgeFooter } from '../components/illustrations';
-import { BackButton, Label } from '../components/ui';
+import { Label } from '../components/ui';
 import { pause, recalibrate, resume, stop } from '../recording/recorder';
 import { useRecorder } from '../recording/useRecorder';
 import { C, F, fmtDuration, fmtTime } from '../theme';
@@ -56,8 +56,11 @@ export default function Session() {
           </>
         ) : (
           <>
-            <Text style={st.muted}>Aucune session en cours.</Text>
-            <BackButton />
+            <Text style={st.cardTitle}>Aucune session en cours</Text>
+            <Text style={[st.muted, { textAlign: 'center', lineHeight: 20, paddingHorizontal: 32 }]}>Lance une session depuis l’accueil avec le bouton Démarrer.</Text>
+            <Pressable accessibilityRole="button" onPress={() => router.replace('/')} style={[st.secondary, { paddingHorizontal: 28 }]}>
+              <Text style={[st.secondaryText, { color: C.text }]}>Retour à l’accueil</Text>
+            </Pressable>
           </>
         )}
       </View>
@@ -103,19 +106,23 @@ export default function Session() {
     <View style={[st.buttons, { bottom: insets.bottom + 20 }]}>
       {onLift && lastRun ? (
         <Pressable
+          accessibilityRole="button"
           style={st.primary}
           onPress={() => router.push({ pathname: '/descente/[id]/[run]', params: { id: 'live', run: String(lastRun.index) } })}
         >
           <Text style={st.primaryText}>Voir l’analyse complète</Text>
         </Pressable>
       ) : (
-        <Pressable style={st.primary} onPress={() => (rec.status === 'paused' ? resume() : pause())}>
+        <Pressable accessibilityRole="button" style={st.primary} onPress={() => (rec.status === 'paused' ? resume() : pause())}>
           <Text style={st.primaryText}>{rec.status === 'paused' ? 'Reprendre' : 'Pause'}</Text>
         </Pressable>
       )}
       <Pressable
         accessibilityRole="button"
-        accessibilityHint="Appui long pour terminer la journée"
+        accessibilityLabel="Fin de journée"
+        accessibilityHint="Appui long pour terminer la journée et lancer l’analyse"
+        accessibilityActions={[{ name: 'longpress', label: 'Terminer la journée' }]}
+        onAccessibilityAction={finish}
         delayLongPress={1000}
         onPressIn={() => setHolding(true)}
         onPressOut={() => setHolding(false)}

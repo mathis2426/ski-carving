@@ -10,6 +10,13 @@ App iPhone pour analyser ton niveau de ski, surtout le carving, avec un AirPod f
 - **Analyse de chaque descente** : virages détectés, angle de carre (gauche / droite), virages carvés ou dérapés,
   rythme, fluidité, sauts, vitesse, distance, dénivelé, score carving sur 100 et conseils.
 - **Progression** : score par sortie, niveau par couleur de piste (moyenne des 3 dernières sorties), évolution des indicateurs.
+- **Partage** : bouton « Partager » sur l'analyse d'une descente (résumé texte).
+- **Sorties** : appui long sur une sortie (écran Ta saison) pour renommer son lieu ou la supprimer.
+- **Reprise après plantage** : une sortie interrompue (app fermée, batterie vide) est reconstruite au lancement
+  à partir de ses fichiers bruts.
+- **Alertes** : bandeau rouge et vibration si l'AirPod n'envoie plus rien ; vibration quand la calibration
+  est finie et quand une descente vient d'être analysée.
+- Présentation en 3 étapes au premier lancement.
 - Écran de test du capteur : toucher la pastille « AirPod » sur l'accueil.
 
 ## Comment l'analyse fonctionne

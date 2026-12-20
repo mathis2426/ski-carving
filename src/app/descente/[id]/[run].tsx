@@ -24,9 +24,18 @@ export default function RunScreen() {
 
   if (!r) {
     return (
-      <View style={[st.center, { paddingTop: insets.top }]}>
-        <Text style={st.muted}>{session === undefined && !live ? 'Chargement…' : 'Descente introuvable.'}</Text>
-        <BackButton />
+      <View style={[st.center, { paddingTop: insets.top, paddingHorizontal: 32 }]}>
+        {session === undefined && !live ? (
+          <Text style={st.muted}>Chargement…</Text>
+        ) : (
+          <>
+            <Text style={st.emptyTitle}>Descente introuvable</Text>
+            <Text style={[st.muted, { textAlign: 'center', lineHeight: 19 }]}>
+              {live ? 'Aucune descente terminée pour l’instant dans cette session.' : 'Cette sortie a peut-être été supprimée.'}
+            </Text>
+            <BackButton />
+          </>
+        )}
       </View>
     );
   }
@@ -51,12 +60,12 @@ export default function RunScreen() {
           <Text style={st.muted} numberOfLines={1}>{subtitle}</Text>
         </View>
         <View style={{ flexDirection: 'row', gap: 6 }}>
-          <Pressable accessibilityLabel="Descente précédente" disabled={idx === 0} onPress={() => go(idx - 1)} style={[st.navBtn, idx === 0 && { opacity: 0.3 }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Descente précédente" disabled={idx === 0} onPress={() => go(idx - 1)} style={[st.navBtn, idx === 0 && { opacity: 0.3 }]}>
             <View style={{ transform: [{ rotate: '180deg' }] }}>
               <Chevron color={C.text} />
             </View>
           </Pressable>
-          <Pressable accessibilityLabel="Descente suivante" disabled={idx >= runs.length - 1} onPress={() => go(idx + 1)} style={[st.navBtn, idx >= runs.length - 1 && { opacity: 0.3 }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Descente suivante" disabled={idx >= runs.length - 1} onPress={() => go(idx + 1)} style={[st.navBtn, idx >= runs.length - 1 && { opacity: 0.3 }]}>
             <Chevron color={C.text} />
           </Pressable>
         </View>
@@ -64,6 +73,13 @@ export default function RunScreen() {
 
       <View style={[st.map, { height: mapH }]}>
         <PisteTrace turns={r.turns} width={mapW} height={mapH} />
+        {r.turnCount === 0 ? (
+          <View style={st.mapEmpty}>
+            <Text style={st.mapEmptyText}>
+              {r.missingMotion ? 'Pas de données de l’AirPod sur cette descente.' : 'Aucun virage détecté sur cette descente.'}
+            </Text>
+          </View>
+        ) : null}
         <View style={st.scoreBox}>
           <Text style={st.scoreLabel}>Score carving</Text>
           <Text style={st.scoreValue}>{r.score}</Text>
@@ -130,7 +146,7 @@ export default function RunScreen() {
       <View style={{ gap: 8 }}>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Tile label="Vitesse max" value={String(r.speedMaxKmh)} unit="km/h" />
-          <Tile label="Dénivelé" value={`−${r.dropM}`} unit="m" />
+          <Tile label="Dénivelé" value={r.dropM > 0 ? `−${r.dropM}` : '0'} unit="m" />
           <Tile label="Rythme" value={fmtNum(r.rhythm, 0)} unit="vir./min" />
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -166,5 +182,8 @@ const st = StyleSheet.create({
   gapText: { fontFamily: F.semibold, fontSize: 15, color: C.text },
   share: { minHeight: 52, borderRadius: 26, backgroundColor: C.card, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   shareText: { fontFamily: F.semibold, fontSize: 16, color: C.accent },
+  emptyTitle: { fontFamily: F.semibold, fontSize: 17, color: C.text },
+  mapEmpty: { position: 'absolute', left: 20, right: 20, top: '45%', backgroundColor: C.bg, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 16 },
+  mapEmptyText: { fontFamily: F.medium, fontSize: 14, lineHeight: 20, color: C.textSoft, textAlign: 'center' },
   body: { fontFamily: F.regular, fontSize: 15, lineHeight: 22, color: C.text },
 });

@@ -99,7 +99,7 @@ export default function Home() {
         ) : null}
         <View style={st.chips}>
           <Link href="/test-capteur" asChild>
-            <Pressable accessibilityRole="button" style={st.chip}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`${sensorLabel}. Tester le capteur`} style={st.chip}>
               <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
                 <Path d="M7 3h6v9l5 3v3H5v-3l2-1z" stroke={C.muted} strokeWidth={2} strokeLinejoin="round" />
                 <Path d="M3 21h18" stroke={C.muted} strokeWidth={2} strokeLinecap="round" />
@@ -108,7 +108,7 @@ export default function Home() {
               <View style={[st.dot, { backgroundColor: rec.sensorConnected ? C.good : C.danger }]} />
             </Pressable>
           </Link>
-          <View style={st.chip}>
+          <View style={st.chip} accessible accessibilityLabel={rec.gpsReady ? 'GPS prêt' : 'GPS en attente'}>
             <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
               <Path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z" stroke={C.muted} strokeWidth={2} />
               <Circle cx={12} cy={9.5} r={2.5} stroke={C.muted} strokeWidth={2} />
@@ -120,7 +120,7 @@ export default function Home() {
 
         {last && lastBest ? (
           <Link href={{ pathname: '/descente/[id]/[run]', params: { id: last.id, run: String(lastBest.index) } }} asChild>
-            <Pressable style={[st.lastCard]}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Dernière sortie, score ${last.score}. Voir la meilleure descente`} style={st.lastCard}>
               <View style={st.mini}>
                 <PisteTrace turns={lastBest.turns.slice(0, 6)} width={70} height={110} numbers={false} strokeWidth={3} trees={false} />
               </View>
@@ -143,6 +143,12 @@ export default function Home() {
               </View>
             </Pressable>
           </Link>
+        ) : last ? (
+          <Card>
+            <Label>Dernière sortie</Label>
+            <Text style={st.cardTitle}>{[last.place, fmtDate(last.startedAt)].filter(Boolean).join(' · ')}</Text>
+            <Text style={st.muted}>Aucune descente détectée. Pour la prochaine, autorise la localisation « Toujours » et garde ton iPhone sur toi.</Text>
+          </Card>
         ) : sessions ? (
           <Card>
             <Text style={st.cardTitle}>Ta première sortie</Text>
@@ -152,7 +158,7 @@ export default function Home() {
 
         {showGoal && last && lastBest ? (
           <Link href={{ pathname: '/descente/[id]/[run]', params: { id: last.id, run: String(lastBest.index) } }} asChild>
-            <Pressable style={st.goal}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Objectif : égaliser tes virages à ${sideFr(weak)}`} style={st.goal}>
               <Svg width={36} height={36} viewBox="0 0 36 36">
                 <Circle cx={18} cy={18} r={18} fill={C.cardDeep} />
                 <Circle cx={18} cy={18} r={10} fill="none" stroke={C.accent} strokeWidth={2.5} />

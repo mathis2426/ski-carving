@@ -4,6 +4,15 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import HeadphoneMotion, { HeadphoneMotionSample } from '../../modules/headphone-motion';
 import { BackButton } from '../components/ui';
+import { C, F } from '../theme';
+
+const AUTH_FR: Record<string, string> = {
+  authorized: 'accordée',
+  denied: 'refusée',
+  restricted: 'restreinte',
+  notDetermined: 'pas encore demandée',
+  unknown: 'inconnue',
+};
 
 const deg = (rad: number) => ((rad * 180) / Math.PI).toFixed(0);
 
@@ -62,6 +71,7 @@ export default function TestCapteur() {
   if (!HeadphoneMotion) {
     return (
       <View style={styles.center}>
+        <BackButton />
         <Text style={styles.title}>Module AirPods absent</Text>
         <Text style={styles.muted}>
           Cette version de l’app ne contient pas le code natif (Expo Go, web ou Android). Installe l’IPA compilée par
@@ -95,7 +105,7 @@ export default function TestCapteur() {
 
       <View style={styles.card}>
         <Row label="Capteurs disponibles" value={HeadphoneMotion.isAvailable() ? 'oui' : 'non'} />
-        <Row label="Autorisation" value={HeadphoneMotion.authorizationStatus()} />
+        <Row label="Autorisation" value={AUTH_FR[HeadphoneMotion.authorizationStatus()] ?? '?'} />
         <Row label="Écouteur connecté" value={connected === null ? '?' : connected ? 'oui' : 'non'} />
         <Row
           label="Écouteur utilisé"
@@ -103,8 +113,10 @@ export default function TestCapteur() {
         />
       </View>
 
-      <View style={[styles.card, { backgroundColor: receiving ? '#0E3B2A' : '#3A1A1A' }]}>
-        <Text style={styles.big}>{receiving ? 'Données reçues ✅' : running ? 'Aucune donnée ❌' : 'En pause'}</Text>
+      <View style={[styles.card, { borderWidth: 2, borderColor: receiving ? C.good : running ? C.danger : C.line }]}>
+        <Text style={[styles.big, { color: receiving ? C.good : running ? C.danger : C.text }]}>
+          {receiving ? 'Données reçues' : running ? 'Aucune donnée' : 'En pause'}
+        </Text>
         <Row label="Fréquence" value={`${hz.toFixed(1)} Hz`} />
         <Row label="Échantillons" value={`${total}`} />
       </View>
@@ -121,15 +133,15 @@ export default function TestCapteur() {
 
       {error && <Text style={styles.error}>Erreur : {error}</Text>}
 
-      <Pressable style={[styles.button, running && styles.buttonStop]} onPress={toggle}>
-        <Text style={styles.buttonText}>{running ? 'Arrêter' : 'Démarrer'}</Text>
+      <Pressable accessibilityRole="button" style={[styles.button, running && styles.buttonStop]} onPress={toggle}>
+        <Text style={[styles.buttonText, running && { color: C.danger }]}>{running ? 'Arrêter' : 'Démarrer'}</Text>
       </Pressable>
 
       <Text style={styles.muted}>
         Test : connecte ton AirPod, appuie sur Démarrer, puis sors-le de l’oreille et fixe-le à la chaussure. Si la
         fréquence reste au-dessus de 0 Hz et que l’inclinaison change quand tu penches le pied, c’est gagné.
       </Text>
-      <StatusBar style="auto" />
+      <StatusBar style="light" />
     </ScrollView>
   );
 }
@@ -144,17 +156,17 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 20, paddingTop: 70, gap: 14, backgroundColor: '#08101C', flexGrow: 1 },
-  center: { flex: 1, padding: 24, justifyContent: 'center', gap: 12 },
-  title: { fontSize: 24, fontWeight: '700', color: '#F2F4F7' },
-  big: { fontSize: 20, fontWeight: '700', marginBottom: 6, color: '#F2F4F7' },
-  card: { backgroundColor: '#12203A', borderRadius: 14, padding: 14, gap: 6 },
+  container: { padding: 20, paddingTop: 70, gap: 14, backgroundColor: C.bg, flexGrow: 1 },
+  center: { flex: 1, padding: 24, justifyContent: 'center', gap: 12, backgroundColor: C.bg },
+  title: { fontFamily: F.display, fontSize: 24, color: C.text },
+  big: { fontFamily: F.display, fontSize: 20, marginBottom: 6, color: C.text },
+  card: { backgroundColor: C.card, borderRadius: 18, padding: 14, gap: 6 },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
-  label: { fontSize: 16, color: '#B9C6D8' },
-  value: { fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'], color: '#F2F4F7' },
-  error: { color: '#b42318', fontSize: 15 },
-  button: { backgroundColor: '#1570ef', borderRadius: 14, padding: 16, alignItems: 'center' },
-  buttonStop: { backgroundColor: '#b42318' },
-  buttonText: { color: 'white', fontSize: 18, fontWeight: '700' },
-  muted: { color: '#B9C6D8', fontSize: 14, lineHeight: 20 },
+  label: { fontFamily: F.regular, fontSize: 16, color: C.muted },
+  value: { fontFamily: F.semibold, fontSize: 16, fontVariant: ['tabular-nums'], color: C.text },
+  error: { fontFamily: F.medium, color: C.danger, fontSize: 15 },
+  button: { backgroundColor: C.accent, borderRadius: 30, height: 60, alignItems: 'center', justifyContent: 'center' },
+  buttonStop: { backgroundColor: C.ridgeBack, borderWidth: 1, borderColor: C.line },
+  buttonText: { fontFamily: F.bold, color: C.bg, fontSize: 18 },
+  muted: { fontFamily: F.regular, color: C.muted, fontSize: 14, lineHeight: 20 },
 });
