@@ -17,28 +17,35 @@ const ENDPOINTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.
 
 async function overpass(lat: number, lon: number, radius: number) {
   const body = `data=${encodeURIComponent(overpassQuery(lat, lon, radius))}`;
-  let last = '';
+  const errors: string[] = [];
   for (let attempt = 0; attempt < 2; attempt++)
     for (const url of ENDPOINTS) {
       try {
         const res = await fetch(url, { method: 'POST', headers: { ...UA, 'Content-Type': 'application/x-www-form-urlencoded' }, body, signal: T() });
         if (!res.ok) {
-          last = `${url} : HTTP ${res.status}`;
+          errors.push(`${new URL(url).host} HTTP ${res.status}`);
           continue;
         }
-        const json = await res.json();
+        const text = await res.text();
+        let json: unknown = null;
+        try {
+          json = JSON.parse(text);
+        } catch {
+          errors.push(`${new URL(url).host} pas du JSON : ${text.replace(/\s+/g, ' ').slice(0, 160)}`);
+          continue;
+        }
         const err = overpassError(json);
         if (err) {
-          last = `${url} : ${err}`;
+          errors.push(`${new URL(url).host} ${err.slice(0, 120)}`);
           continue;
         }
         return { map: parseOverpass(json, { lat, lon }, radius, Date.now() / 1000), url };
       } catch (e) {
-        last = `${url} : ${String(e)}`;
+        errors.push(`${new URL(url).host} ${String(e)}`);
       }
       await sleep(3000);
     }
-  throw new Error(last);
+  throw new Error(errors.join(' ; '));
 }
 
 async function main() {
@@ -69,7 +76,10 @@ async function main() {
   let done = 0;
   // Au plus 14 min de requêtes Overpass (le job est coupé à 20 min) : on publie ce qu'on a.
   const deadline = Date.now() + 14 * 60_000;
-  for (const s of south) {
+  // Les serveurs Overpass publics limitent chaque adresse IP : on vérifie un échantillon, bien espacé.
+  const sample = south.filter((_, i) => i % 5 === 0);
+  console.log(`Échantillon : ${sample.length} stations`);
+  for (const s of sample) {
     if (Date.now() > deadline) {
       console.log(`… arrêt après ${done} stations (temps écoulé)`);
       break;
@@ -86,7 +96,7 @@ async function main() {
     } catch (e) {
       console.log(`${s.name} | erreur : ${String(e)}`);
     }
-    await sleep(1500);
+    await sleep(10_000);
   }
   console.log(`\n${okStations}/${done} stations vérifiées (${south.length} au total) avec des pistes dans OpenStreetMap`);
   if (okStations === 0) failures++;
