@@ -127,10 +127,17 @@ export function startSensor() {
   }, 1000);
 }
 
+/** Dernière vibration « AirPod perdu » : pas plus d'une toutes les 30 s si la liaison clignote. */
+let lastLostBuzz = 0;
+
 function setConnected(connected: boolean) {
   if (connected === state.sensorConnected) return;
   // AirPod perdu en pleine session : on prévient (bandeau rouge + vibration).
-  if (!connected && recording()) buzz('warning');
+  const now = Date.now() / 1000;
+  if (!connected && recording() && now - lastLostBuzz >= 30) {
+    lastLostBuzz = now;
+    buzz('warning');
+  }
   set({ sensorConnected: connected });
 }
 
