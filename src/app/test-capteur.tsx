@@ -2,7 +2,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import HeadphoneMotion, { HeadphoneMotionSample } from './modules/headphone-motion';
+import HeadphoneMotion, { HeadphoneMotionSample } from '../../modules/headphone-motion';
+import { BackButton } from '../components/ui';
 
 const deg = (rad: number) => ((rad * 180) / Math.PI).toFixed(0);
 
@@ -11,7 +12,7 @@ const deg = (rad: number) => ((rad * 180) / Math.PI).toFixed(0);
  * But : vérifier que l'AirPod (un seul écouteur, hors de l'oreille, fixé à la chaussure)
  * envoie bien ses données de mouvement, et à quelle fréquence.
  */
-export default function App() {
+export default function TestCapteur() {
   const [running, setRunning] = useState(false);
   const [connected, setConnected] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +56,6 @@ export default function App() {
     return () => {
       subs.forEach((s) => s.remove());
       clearInterval(timer);
-      HeadphoneMotion?.stop();
     };
   }, []);
 
@@ -64,7 +64,7 @@ export default function App() {
       <View style={styles.center}>
         <Text style={styles.title}>Module AirPods absent</Text>
         <Text style={styles.muted}>
-          Cette version de l'app ne contient pas le code natif (Expo Go, web ou Android). Installe l'IPA compilée par
+          Cette version de l’app ne contient pas le code natif (Expo Go, web ou Android). Installe l’IPA compilée par
           GitHub Actions avec SideStore.
         </Text>
       </View>
@@ -75,7 +75,6 @@ export default function App() {
   const toggle = () => {
     setError(null);
     if (running) {
-      motion.stop();
       setRunning(false);
     } else {
       count.current = 0;
@@ -91,6 +90,7 @@ export default function App() {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
+      <BackButton />
       <Text style={styles.title}>Test AirPod sur la chaussure</Text>
 
       <View style={styles.card}>
@@ -103,7 +103,7 @@ export default function App() {
         />
       </View>
 
-      <View style={[styles.card, { backgroundColor: receiving ? '#d9f7e3' : '#fde2e2' }]}>
+      <View style={[styles.card, { backgroundColor: receiving ? '#0E3B2A' : '#3A1A1A' }]}>
         <Text style={styles.big}>{receiving ? 'Données reçues ✅' : running ? 'Aucune donnée ❌' : 'En pause'}</Text>
         <Row label="Fréquence" value={`${hz.toFixed(1)} Hz`} />
         <Row label="Échantillons" value={`${total}`} />
@@ -126,8 +126,8 @@ export default function App() {
       </Pressable>
 
       <Text style={styles.muted}>
-        Test : connecte ton AirPod, appuie sur Démarrer, puis sors-le de l'oreille et fixe-le à la chaussure. Si la
-        fréquence reste au-dessus de 0 Hz et que l'inclinaison change quand tu penches le pied, c'est gagné.
+        Test : connecte ton AirPod, appuie sur Démarrer, puis sors-le de l’oreille et fixe-le à la chaussure. Si la
+        fréquence reste au-dessus de 0 Hz et que l’inclinaison change quand tu penches le pied, c’est gagné.
       </Text>
       <StatusBar style="auto" />
     </ScrollView>
@@ -144,17 +144,17 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 20, paddingTop: 70, gap: 14 },
+  container: { padding: 20, paddingTop: 70, gap: 14, backgroundColor: '#08101C', flexGrow: 1 },
   center: { flex: 1, padding: 24, justifyContent: 'center', gap: 12 },
-  title: { fontSize: 24, fontWeight: '700' },
-  big: { fontSize: 20, fontWeight: '700', marginBottom: 6 },
-  card: { backgroundColor: '#f2f4f7', borderRadius: 14, padding: 14, gap: 6 },
+  title: { fontSize: 24, fontWeight: '700', color: '#F2F4F7' },
+  big: { fontSize: 20, fontWeight: '700', marginBottom: 6, color: '#F2F4F7' },
+  card: { backgroundColor: '#12203A', borderRadius: 14, padding: 14, gap: 6 },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
-  label: { fontSize: 16, color: '#475467' },
-  value: { fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  label: { fontSize: 16, color: '#B9C6D8' },
+  value: { fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'], color: '#F2F4F7' },
   error: { color: '#b42318', fontSize: 15 },
   button: { backgroundColor: '#1570ef', borderRadius: 14, padding: 16, alignItems: 'center' },
   buttonStop: { backgroundColor: '#b42318' },
   buttonText: { color: 'white', fontSize: 18, fontWeight: '700' },
-  muted: { color: '#667085', fontSize: 14, lineHeight: 20 },
+  muted: { color: '#B9C6D8', fontSize: 14, lineHeight: 20 },
 });

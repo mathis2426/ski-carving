@@ -5,12 +5,12 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.mathis2426.skicarving",
       "infoPlist": {
-        "NSMotionUsageDescription": "L'app lit les capteurs de mouvement de tes AirPods et de ton iPhone pour analyser tes virages."
+        "NSMotionUsageDescription": "L'app lit les capteurs de mouvement de ton AirPod pour analyser tes virages."
       }
     },
     "android": {
@@ -24,6 +24,23 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "L'app utilise le GPS pour découper tes descentes et mesurer ta vitesse.",
+          "locationAlwaysAndWhenInUsePermission": "Choisis « Toujours » pour que l'enregistrement continue quand ton iPhone est verrouillé dans ta poche.",
+          "isIosBackgroundLocationEnabled": true
+        }
+      ]
+    ],
+    "scheme": "skicarving",
+    "backgroundColor": "#08101C",
+    "experiments": {
+      "typedRoutes": true
     }
   }
 }

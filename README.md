@@ -2,13 +2,25 @@
 
 App iPhone pour analyser ton niveau de ski, surtout le carving, avec un AirPod fixé à la chaussure.
 
-## Où on en est
+## Fonctionnalités
 
-**Étape 1 (en cours) : test de faisabilité.** L'app affiche en direct les données de mouvement de l'AirPod
-(inclinaison, fréquence, écouteur gauche ou droit) pour vérifier qu'un écouteur seul, hors de l'oreille et
-fixé à la chaussure, envoie bien ses données.
+- **Enregistrement** : AirPod sur la chaussure + GPS, y compris iPhone verrouillé (autoriser la localisation « Toujours »).
+  Les descentes et les montées en télésiège sont détectées automatiquement.
+- **En direct** : jauge d'inclinaison de la chaussure ; sur le télésiège, bilan de la descente qui vient de se terminer.
+- **Analyse de chaque descente** : virages détectés, angle de carre (gauche / droite), virages carvés ou dérapés,
+  rythme, fluidité, sauts, vitesse, distance, dénivelé, score carving sur 100 et conseils.
+- **Progression** : score par sortie, niveau par couleur de piste (moyenne des 3 dernières sorties), évolution des indicateurs.
+- Écran de test du capteur : toucher la pastille « AirPod » sur l'accueil.
 
-Prochaines étapes : enregistrement pendant le ski (AirPod + GPS), analyse carving par descente, calibrage sur les pistes.
+## Comment l'analyse fonctionne
+
+- Descentes : vitesse verticale GPS lissée (`src/analysis/segmentation.ts`).
+- Inclinaison : on prend la posture de la chaussure aux changements de carre comme référence « à plat »,
+  puis l'axe sur lequel la gravité oscille le plus comme axe de roulis. Ça marche quel que soit le sens de fixation de l'AirPod.
+- Carvé ou dérapé : un virage carvé tourne d'environ g·tan(angle)/vitesse ; si la chaussure pivote beaucoup plus
+  que ça, le virage est dérapé (`src/analysis/turns.ts`).
+- Les seuils sont regroupés dans `SEGMENT` et `TURNS` pour être ajustés après les premiers tests sur les pistes.
+- Vérification sur une journée simulée : `npm run test:analyse`.
 
 ## Installer l'app sur ton iPhone (sans Mac)
 
@@ -22,7 +34,10 @@ Prochaines étapes : enregistrement pendant le ski (AirPod + GPS), analyse carvi
 
 ## Structure
 
-- `App.tsx` : écran de test.
+- `src/app/` : écrans (Expo Router).
+- `src/analysis/` : analyse (TypeScript pur, testable sans iPhone).
+- `src/recording/` : enregistrement AirPod + GPS.
+- `src/storage/` : sauvegarde des sorties (`Documents/sessions/<id>/`).
 - `modules/headphone-motion/` : module natif Swift qui lit les capteurs des AirPods (`CMHeadphoneMotionManager`).
 - `.github/workflows/ios-build.yml` : compilation de l'IPA non signée.
 
