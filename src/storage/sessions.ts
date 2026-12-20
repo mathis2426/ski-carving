@@ -1,6 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
 import { GpsPoint, MotionSample, SessionSummary } from '../analysis/types';
+import { GPS_HEADER, MOTION_HEADER, gpsLines, motionLines } from './csv';
 
 const root = () => {
   const dir = new Directory(Paths.document, 'sessions');
@@ -14,9 +15,6 @@ export const sessionDir = (id: string) => {
   return dir;
 };
 
-const MOTION_HEADER = 't,gx,gy,gz,rx,ry,rz,ax,ay,az\n';
-const GPS_HEADER = 't,lat,lon,alt,speed,acc\n';
-
 const fileIn = (id: string, name: string, header: string) => {
   const f = new File(sessionDir(id), name);
   if (!f.exists) {
@@ -26,28 +24,56 @@ const fileIn = (id: string, name: string, header: string) => {
   return f;
 };
 
-const num = (x: number | null, d: number) => (x == null || !Number.isFinite(x) ? '' : x.toFixed(d));
-
 /** Ajoute des échantillons à la fin des fichiers bruts (sauvegarde au fil de l'eau). */
 export async function appendRaw(id: string, motion: MotionSample[], gps: GpsPoint[]) {
-  if (motion.length) {
-    const lines = motion
-      .map((s) => [s.t.toFixed(3), ...[s.gx, s.gy, s.gz, s.rx, s.ry, s.rz, s.ax, s.ay, s.az].map((v) => v.toFixed(4))].join(','))
-      .join('\n');
-    await fileIn(id, 'motion.csv', MOTION_HEADER).write(lines + '\n', { append: true });
-  }
-  if (gps.length) {
-    const lines = gps
-      .map((p) => [p.t.toFixed(2), p.lat.toFixed(7), p.lon.toFixed(7), num(p.alt, 1), num(p.speed, 2), num(p.acc, 1)].join(','))
-      .join('\n');
-    await fileIn(id, 'gps.csv', GPS_HEADER).write(lines + '\n', { append: true });
-  }
+  if (motion.length) await fileIn(id, 'motion.csv', MOTION_HEADER).write(motionLines(motion), { append: true });
+  if (gps.length) await fileIn(id, 'gps.csv', GPS_HEADER).write(gpsLines(gps), { append: true });
 }
+
+// ---------------------------------------------------------------- changements (pour rafraîchir les écrans)
+const changeListeners = new Set<() => void>();
+export const onSessionsChanged = (l: () => void) => {
+  changeListeners.add(l);
+  return () => {
+    changeListeners.delete(l);
+  };
+};
+const notifyChanged = () => changeListeners.forEach((l) => l());
 
 export async function saveSummary(summary: SessionSummary) {
   const f = new File(sessionDir(summary.id), 'summary.json');
   if (!f.exists) f.create();
   await f.write(JSON.stringify(summary));
+  notifyChanged();
+}
+
+/** Supprime une sortie et ses données brutes. */
+export function deleteSession(id: string) {
+  const dir = new Directory(root(), id);
+  if (dir.exists) dir.delete();
+  notifyChanged();
+}
+
+/** Change le lieu affiché d'une sortie (vide = aucun lieu). */
+export async function renameSession(id: string, place: string) {
+  const s = await loadSession(id);
+  if (!s) return;
+  const clean = place.trim().replace(/\s+/g, ' ').slice(0, 40);
+  await saveSummary({ ...s, place: clean || null });
+}
+
+/** Sorties dont l'enregistrement a été interrompu : des CSV, mais pas de summary.json. */
+export function orphanSessions(): { id: string; motion: File | null; gps: File | null }[] {
+  const out: { id: string; motion: File | null; gps: File | null }[] = [];
+  for (const entry of root().list()) {
+    if (!(entry instanceof Directory)) continue;
+    if (new File(entry, 'summary.json').exists) continue;
+    const motion = new File(entry, 'motion.csv');
+    const gps = new File(entry, 'gps.csv');
+    if (!motion.exists && !gps.exists) continue;
+    out.push({ id: entry.name, motion: motion.exists ? motion : null, gps: gps.exists ? gps : null });
+  }
+  return out;
 }
 
 export async function loadSession(id: string): Promise<SessionSummary | null> {

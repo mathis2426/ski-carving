@@ -5,6 +5,7 @@ import './turns.test';
 import './liveEdge.test';
 import './score.test';
 import './day.test';
+import './csv.test';
 import { run } from './harness';
 
 run();

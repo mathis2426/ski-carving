@@ -1,4 +1,5 @@
 import { Link, router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
@@ -9,7 +10,7 @@ import { HomeMountains, PisteTrace } from '../components/illustrations';
 import { Card, Chevron, Label, PisteDiamond } from '../components/ui';
 import { start } from '../recording/recorder';
 import { useRecorder } from '../recording/useRecorder';
-import { useSessions } from '../storage/useSessions';
+import { useRecovered, useSessions } from '../storage/useSessions';
 import { C, F, fmtDate, sideFr } from '../theme';
 
 const bestRun = (runs: RunAnalysis[]) => runs.reduce<RunAnalysis | null>((b, r) => (!b || r.score > b.score ? r : b), null);
@@ -19,6 +20,8 @@ export default function Home() {
   const { width } = useWindowDimensions();
   const rec = useRecorder();
   const sessions = useSessions();
+  const recovered = useRecovered();
+  const [hideRecovered, setHideRecovered] = useState(false);
   const last = sessions?.[0];
   const lastBest = last ? bestRun(last.runs) : null;
   const level = sessions ? levelOf(sessions) : null;
@@ -76,6 +79,20 @@ export default function Home() {
 
       <View style={{ paddingHorizontal: 20, gap: 10, marginTop: 40 }}>
         {rec.error ? <Text style={st.error}>{rec.error}</Text> : null}
+        {recovered.length > 0 && !hideRecovered ? (
+          <View style={st.notice} accessibilityRole="alert">
+            <Text style={st.noticeText}>
+              {recovered.length === 1
+                ? `Ta sortie du ${fmtDate(recovered[0].startedAt)} a été récupérée.`
+                : `${recovered.length} sorties interrompues ont été récupérées.`}
+            </Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Masquer le message" onPress={() => setHideRecovered(true)} style={st.noticeClose}>
+              <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+                <Path d="M6 6l12 12M18 6L6 18" stroke={C.muted} strokeWidth={2.5} strokeLinecap="round" />
+              </Svg>
+            </Pressable>
+          </View>
+        ) : null}
         <View style={st.chips}>
           <Link href="/test-capteur" asChild>
             <Pressable accessibilityRole="button" style={st.chip}>
@@ -190,5 +207,8 @@ const st = StyleSheet.create({
   goalText: { fontFamily: F.regular, fontSize: 14, lineHeight: 20, color: C.textSoft },
   link: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   linkText: { fontFamily: F.semibold, fontSize: 15, color: C.accent },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.accentDeep, borderRadius: 18, paddingLeft: 16, minHeight: 44 },
+  noticeText: { flex: 1, fontFamily: F.medium, fontSize: 14, lineHeight: 20, color: C.textSoft, paddingVertical: 10 },
+  noticeClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   error: { fontFamily: F.medium, fontSize: 14, color: C.danger, textAlign: 'center' },
 });
