@@ -1,4 +1,4 @@
-import { Link, router } from 'expo-router';
+import { Link, Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import { HomeMountains, PisteTrace } from '../components/illustrations';
 import { Card, Chevron, Label, PisteDiamond } from '../components/ui';
 import { start } from '../recording/recorder';
 import { useRecorder } from '../recording/useRecorder';
+import { onboardingSeen } from '../storage/onboarding';
 import { useRecovered, useSessions } from '../storage/useSessions';
 import { C, F, fmtDate, sideFr } from '../theme';
 
@@ -22,6 +23,7 @@ export default function Home() {
   const sessions = useSessions();
   const recovered = useRecovered();
   const [hideRecovered, setHideRecovered] = useState(false);
+  const [seen] = useState(onboardingSeen);
   const last = sessions?.[0];
   const lastBest = last ? bestRun(last.runs) : null;
   const level = sessions ? levelOf(sessions) : null;
@@ -47,6 +49,8 @@ export default function Home() {
   const sensorLabel = rec.sensorConnected
     ? `AirPod ${rec.sensorLocation === 'left' ? 'gauche' : rec.sensorLocation === 'right' ? 'droit' : ''}`.trim()
     : 'AirPod non connecté';
+
+  if (!seen && !active) return <Redirect href="/bienvenue" />;
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} bounces={false}>

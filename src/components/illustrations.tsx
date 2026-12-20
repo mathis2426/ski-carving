@@ -213,3 +213,45 @@ export function MountainChart({ scores, width = 330, height = 170 }: { scores: n
     </Svg>
   );
 }
+
+/** Chaussure de ski vue de côté, AirPod fixé sur la coque extérieure par une sangle. */
+export function BootAirPod({ width = 300, height = 210 }: { width?: number; height?: number }) {
+  return (
+    <Svg width={width} height={height} viewBox="0 0 300 210">
+      <Path d="M0 190 Q150 165 300 190 L300 210 L0 210 Z" fill={C.ridgeBack} />
+      {/* ski */}
+      <Path d="M20 172 H262 Q284 172 290 158" fill="none" stroke={C.accent} strokeWidth={8} strokeLinecap="round" />
+      {/* chaussure */}
+      <Path d="M92 166 L92 64 Q92 40 116 40 L160 40 Q172 40 172 52 L172 96 L214 120 Q228 128 228 144 L228 166 Z" fill={C.muted} />
+      <Path d="M84 166 H236" stroke={C.line} strokeWidth={8} strokeLinecap="round" />
+      <Path d="M100 84 H170 M100 116 H186" stroke={C.ridgeFront} strokeWidth={5} strokeLinecap="round" />
+      {/* sangle */}
+      <Path d="M88 98 H176" stroke={C.ridgeHigh} strokeWidth={14} strokeLinecap="round" />
+      {/* AirPod : écouteur et tige */}
+      <G transform="translate(128 98) rotate(-20)">
+        <Rect x={-4} y={-6} width={9} height={34} rx={4.5} fill={C.snowBright} />
+        <Circle cx={0} cy={-10} r={11} fill={C.snowBright} />
+        <Circle cx={-3} cy={-12} r={3} fill={C.line} />
+      </G>
+      {/* repères */}
+      <Path d="M150 62 C 176 50, 196 54, 208 70" fill="none" stroke={C.accent} strokeWidth={2} strokeDasharray="2 5" strokeLinecap="round" />
+      <Circle cx={208} cy={70} r={4} fill={C.accent} />
+    </Svg>
+  );
+}
+
+/** Épingle de localisation au-dessus d'une piste (autorisation « Toujours »). */
+export function LocationPin({ width = 300, height = 210 }: { width?: number; height?: number }) {
+  return (
+    <Svg width={width} height={height} viewBox="0 0 300 210">
+      <Path d="M0 170 L70 100 L120 140 L190 60 L250 120 L300 90 L300 210 L0 210 Z" fill={C.ridgeFront} />
+      <Path d="M190 60 L174 80 L186 76 L194 86 L206 76 Z" fill={C.snowBright} />
+      <Path d="M0 210 L0 180 Q120 150 200 172 Q260 188 300 170 L300 210 Z" fill={C.snow} />
+      <Path d="M186 92 C 160 120, 220 140, 170 170 S 130 196, 150 206" fill="none" stroke={C.accent} strokeWidth={3} strokeLinecap="round" strokeDasharray="1 7" />
+      <G transform="translate(118 26)">
+        <Path d="M32 96 C 32 96 64 62 64 36 A32 32 0 0 0 0 36 C 0 62 32 96 32 96 Z" fill={C.accent} />
+        <Circle cx={32} cy={35} r={12} fill={C.bg} />
+      </G>
+    </Svg>
+  );
+}
