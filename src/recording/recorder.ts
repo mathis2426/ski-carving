@@ -6,7 +6,7 @@ import HeadphoneMotion, { HeadphoneMotionSample, SensorLocation } from '../../mo
 import { analyzeRun } from '../analysis/run';
 import { analyzeSession } from '../analysis/session';
 import { currentActivity, findRuns, Activity, SEGMENT } from '../analysis/segmentation';
-import { LiveEdge } from '../analysis/liveEdge';
+import { CalibStep, LiveEdge } from '../analysis/liveEdge';
 import { lateralSignal } from '../analysis/turns';
 import { GpsPoint, MotionSample, RunAnalysis, SessionSummary } from '../analysis/types';
 import { appendRaw, saveSummary } from '../storage/sessions';
@@ -35,6 +35,10 @@ export type RecorderState = {
   liveSideKnown: boolean;
   /** true pendant la calibration « skis à plat » */
   calibrating: boolean;
+  /** Étape de calibration : 'flat' (rester à plat), 'tilt' (pencher à droite), 'ready' */
+  calibStep: CalibStep;
+  /** Calibration passée en mode automatique faute de geste « penche à droite » */
+  calibAuto: boolean;
   speedKmh: number;
   runs: RunAnalysis[];
   liveTurns: number;
@@ -56,6 +60,8 @@ let state: RecorderState = {
   liveEdge: 0,
   liveSideKnown: false,
   calibrating: false,
+  calibStep: 'ready',
+  calibAuto: false,
   speedKmh: 0,
   runs: [],
   liveTurns: 0,
@@ -88,6 +94,18 @@ let timers: ReturnType<typeof setInterval>[] = [];
 const liveEdge = new LiveEdge();
 let liveAngle = 0;
 
+// Canal rapide pour la jauge : notifié à chaque mesure de l'AirPod (~25 Hz), sans re-rendre tout l'écran.
+const liveListeners = new Set<() => void>();
+export const subscribeLive = (l: () => void) => {
+  liveListeners.add(l);
+  return () => liveListeners.delete(l);
+};
+export const getLiveAngle = () => liveAngle;
+function setLiveAngle(a: number) {
+  liveAngle = a;
+  liveListeners.forEach((l) => l());
+}
+
 const recording = () => state.status === 'recording';
 
 // ---------------------------------------------------------------- capteur AirPod
@@ -101,7 +119,9 @@ function onMotion(s: HeadphoneMotionSample) {
   if (state.sensorLocation !== s.sensorLocation) set({ sensorLocation: s.sensorLocation });
   if (!recording()) return;
   const m: MotionSample = { t, gx: s.gravX, gy: s.gravY, gz: s.gravZ, rx: s.rotX, ry: s.rotY, rz: s.rotZ, ax: s.accX, ay: s.accY, az: s.accZ };
-  liveAngle = liveEdge.push(m);
+  setLiveAngle(liveEdge.push(m));
+  // Passage d'une étape de calibration à l'autre : vibration et mise à jour immédiates.
+  if (liveEdge.calibStep !== state.calibStep) tickLive();
   motion.push(m);
   pendingMotion.push(m);
 }
@@ -208,8 +228,13 @@ function tickLive() {
   const silent = recording() ? Math.floor(now - Math.max(lastSampleWall, resumedAt)) : 0;
   const sensorSilentS = silent >= 3 ? silent : 0;
   // Calibration terminée : on peut partir.
-  if (state.calibrating && !calibrating) buzz('success');
-  set({ elapsed, activity: currentActivity(gps), liveEdge: liveAngle, liveSideKnown: liveEdge.sideKnown, calibrating, sensorSilentS });
+  const calibStep = liveEdge.calibStep;
+  if (calibStep !== state.calibStep) {
+    // À plat validé → « penche à droite » (vibration légère) ; geste validé → c'est parti.
+    if (calibStep === 'tilt') buzz('light');
+    if (calibStep === 'ready' && state.calibrating) buzz(liveEdge.autoMode ? 'warning' : 'success');
+  }
+  set({ elapsed, activity: currentActivity(gps), liveEdge: liveAngle, liveSideKnown: liveEdge.sideKnown, calibrating, calibStep, calibAuto: liveEdge.autoMode, sensorSilentS });
 }
 
 function tickRuns() {
@@ -302,9 +327,9 @@ async function startNow(): Promise<boolean> {
   elapsedBefore = 0;
   resumedAt = Date.now() / 1000;
   liveEdge.calibrate();
-  liveAngle = 0;
+  setLiveAngle(0);
   const id = new Date().toISOString().replace(/[:.]/g, '-');
-  set({ status: 'recording', sessionId: id, startedAt: Date.now() / 1000, runs: [], liveTurns: 0, elapsed: 0, calibrating: true, liveEdge: 0, liveSideKnown: false });
+  set({ status: 'recording', sessionId: id, startedAt: Date.now() / 1000, runs: [], liveTurns: 0, elapsed: 0, calibrating: true, calibStep: 'flat', calibAuto: false, liveEdge: 0, liveSideKnown: false });
   try {
     await startLocation();
   } catch (e) {
@@ -316,11 +341,11 @@ async function startNow(): Promise<boolean> {
   return true;
 }
 
-/** Recalibre la position « skis à plat » (rester immobile 1,5 s). */
+/** Recalibre : rester immobile 1,5 s skis à plat, puis pencher le pied vers la droite. */
 export function recalibrate() {
   liveEdge.calibrate();
-  liveAngle = 0;
-  set({ calibrating: true, liveEdge: 0, liveSideKnown: false });
+  setLiveAngle(0);
+  set({ calibrating: true, calibStep: 'flat', calibAuto: false, liveEdge: 0, liveSideKnown: false });
 }
 
 export async function pause() {

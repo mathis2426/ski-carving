@@ -11,7 +11,7 @@ import { C, F } from '../theme';
 
 type Perm = 'unknown' | 'always' | 'whenInUse' | 'denied';
 
-/** Premier lancement : fixer l'AirPod, autoriser la localisation « Toujours », calibrer skis à plat. */
+/** Premier lancement : fixer l'AirPod, autoriser la localisation « Toujours », calibrer (à plat, puis penché à droite). */
 export default function Bienvenue() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -71,8 +71,9 @@ export default function Bienvenue() {
         </View>
       ),
       text: [
-        'Au départ de chaque session, reste immobile 2 secondes, skis à plat sur la neige. Une petite vibration te dit que c’est bon.',
-        'Si l’angle affiché te semble faux, appuie sur « Recalibrer » pendant l’enregistrement.',
+        'Au départ de chaque session : reste immobile 2 secondes, skis à plat. Une petite vibration te dit que c’est bon.',
+        'Puis penche le pied vers la DROITE et tiens 1 seconde : l’app sait alors quel côté est la droite. Une deuxième vibration confirme.',
+        'Si l’AirPod a bougé sur la chaussure, appuie sur « Recalibrer » et refais les deux gestes.',
       ],
     },
   ];

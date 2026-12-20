@@ -9,10 +9,47 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { Chairlift, EdgeGauge, PisteTrace, RidgeFooter } from '../components/illustrations';
 import { Label } from '../components/ui';
 import { pause, recalibrate, resume, stop } from '../recording/recorder';
-import { useRecorder } from '../recording/useRecorder';
+import { useLiveAngle, useRecorder } from '../recording/useRecorder';
 import { C, F, fmtDuration, fmtTime } from '../theme';
 
 const KEEP_AWAKE_TAG = 'calibration';
+
+/** Jauge d'angle en direct : se met à jour à chaque mesure de l'AirPod (~25 Hz), seule, sans re-rendre l'écran. */
+function LiveGauge({
+  connected,
+  calibStep,
+  sideKnown,
+  calibAuto,
+}: {
+  connected: boolean;
+  calibStep: 'flat' | 'tilt' | 'ready';
+  sideKnown: boolean;
+  calibAuto: boolean;
+}) {
+  const edge = useLiveAngle();
+  const shown = calibStep === 'ready' && !sideKnown ? Math.abs(edge) : edge;
+  return (
+    <>
+      <EdgeGauge angle={calibStep === 'flat' ? 0 : shown} />
+      <Text style={st.edge}>{Math.abs(Math.round(edge))}°</Text>
+      <Text style={[st.muted, { textAlign: 'center' }]}>
+        {!connected
+          ? 'AirPod déconnecté : vérifie l\'écouteur'
+          : calibStep === 'flat'
+            ? 'Calibration 1/2 : reste immobile, skis à plat…'
+            : calibStep === 'tilt'
+              ? 'Calibration 2/2 : penche le pied vers la DROITE et tiens 1 s'
+              : Math.abs(edge) < 5
+                ? calibAuto && !sideKnown
+                  ? 'ski à plat (côté appris au premier virage)'
+                  : 'ski à plat'
+                : sideKnown
+                  ? `sur la carre ${edge > 0 ? 'droite' : 'gauche'}`
+                  : 'inclinaison'}
+      </Text>
+    </>
+  );
+}
 
 export default function Session() {
   const insets = useSafeAreaInsets();
@@ -178,7 +215,6 @@ export default function Session() {
     );
   }
 
-  const edge = rec.liveEdge;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <View style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end' }]}>
@@ -188,22 +224,15 @@ export default function Session() {
         {header}
         {lostBanner}
         <View style={{ alignItems: 'center', marginTop: 8 }}>
-          <EdgeGauge angle={edge} />
-          <Text style={st.edge}>{Math.abs(Math.round(edge))}°</Text>
-          <Text style={st.muted}>
-            {!rec.sensorConnected
-              ? 'AirPod déconnecté : vérifie l\'écouteur'
-              : rec.calibrating
-                ? 'Calibration : reste immobile, skis à plat…'
-                : Math.abs(edge) < 5
-                  ? 'ski à plat'
-                  : rec.liveSideKnown
-                    ? `sur la carre ${edge > 0 ? 'droite' : 'gauche'}`
-                    : 'inclinaison'}
-          </Text>
+          <LiveGauge
+            connected={rec.sensorConnected}
+            calibStep={rec.calibStep}
+            sideKnown={rec.liveSideKnown}
+            calibAuto={rec.calibAuto}
+          />
         </View>
         <Pressable accessibilityRole="button" onPress={recalibrate} style={st.calib} hitSlop={6}>
-          <Text style={st.calibText}>Recalibrer (skis à plat)</Text>
+          <Text style={st.calibText}>Recalibrer</Text>
         </Pressable>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
           <View style={st.stat}>

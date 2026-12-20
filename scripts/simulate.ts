@@ -107,8 +107,8 @@ if (fails.length) { console.error(`\n${fails.length} vérification(s) en échec`
   const vals: number[] = [];
   for (let i = 0; i < 25 * 20; i++) {
     const t = i / 25;
-    // 2 s à plat, puis bascule à droite jusqu'à 60° en 1 s (avec rotation vers la droite), puis maintien 17 s.
-    const edge = t < 2 ? 0 : Math.min(60, (t - 2) * 60);
+    // 2 s à plat, geste « penche à droite » (2 à 3 s), puis bascule à droite jusqu'à 60° en 1 s, puis maintien 16 s.
+    const edge = t < 2 ? 0 : t < 3 ? 25 : t < 3.5 ? 0 : Math.min(60, (t - 3.5) * 60);
     const R = mul(Ry(rad(edge)), mount);
     const g = mv(tr(R), [0, 0, -1]);
     const yaw = t >= 2 && t < 3 ? -0.8 : 0;
