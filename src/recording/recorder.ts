@@ -1,3 +1,4 @@
+import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 
@@ -167,11 +168,24 @@ async function stopLocationNow() {
   if (await Location.hasStartedLocationUpdatesAsync(LOCATION_TASK)) await Location.stopLocationUpdatesAsync(LOCATION_TASK);
 }
 
+// ---------------------------------------------------------------- retours haptiques
+/** Vibration discrète ; sans effet (et sans erreur) si l'iPhone est verrouillé ou sans moteur haptique. */
+const buzz = (kind: 'success' | 'warning' | 'light') => {
+  const p =
+    kind === 'light'
+      ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+      : Haptics.notificationAsync(kind === 'success' ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning);
+  p.catch(() => undefined);
+};
+
 // ---------------------------------------------------------------- calculs en direct
 function tickLive() {
   const now = Date.now() / 1000;
   const elapsed = elapsedBefore + (recording() ? now - resumedAt : 0);
-  set({ elapsed, activity: currentActivity(gps), liveEdge: liveAngle, calibrating: liveEdge.calibrating });
+  const calibrating = liveEdge.calibrating;
+  // Calibration terminée : on peut partir.
+  if (state.calibrating && !calibrating) buzz('success');
+  set({ elapsed, activity: currentActivity(gps), liveEdge: liveAngle, calibrating });
 }
 
 function tickRuns() {
@@ -189,6 +203,8 @@ function tickRuns() {
       lastRunEnd = b;
     }
     set({ runs });
+    // Descente terminée et analysée : son bilan est prêt sur le télésiège.
+    buzz('light');
   }
   // Virages de la descente en cours, approximatifs.
   // Seulement les 4 dernières minutes : pas de parcours des 360 000 échantillons toutes les 5 s.
@@ -264,7 +280,7 @@ async function startNow(): Promise<boolean> {
   liveEdge.calibrate();
   liveAngle = 0;
   const id = new Date().toISOString().replace(/[:.]/g, '-');
-  set({ status: 'recording', sessionId: id, startedAt: Date.now() / 1000, runs: [], liveTurns: 0, elapsed: 0 });
+  set({ status: 'recording', sessionId: id, startedAt: Date.now() / 1000, runs: [], liveTurns: 0, elapsed: 0, calibrating: true, liveEdge: 0 });
   try {
     await startLocation();
   } catch (e) {
