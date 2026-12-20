@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
@@ -11,6 +12,8 @@ import { pause, recalibrate, resume, stop } from '../recording/recorder';
 import { useRecorder } from '../recording/useRecorder';
 import { C, F, fmtDuration, fmtTime } from '../theme';
 
+const KEEP_AWAKE_TAG = 'calibration';
+
 export default function Session() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -19,6 +22,20 @@ export default function Session() {
   const lastRun = rec.runs[rec.runs.length - 1];
   const onLift = rec.activity === 'lift' && !!lastRun;
   const turnsTotal = rec.runs.reduce((s, r) => s + r.turnCount, 0) + rec.liveTurns;
+
+  // Écran allumé seulement pendant la calibration, puis l'iPhone peut se verrouiller normalement.
+  const keepAwake = rec.status === 'recording' && rec.calibrating;
+  useEffect(() => {
+    if (!keepAwake) return;
+    activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => undefined);
+    const release = () => deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => undefined);
+    // Sans données de l'AirPod, la calibration ne finit jamais : on ne garde pas l'écran allumé indéfiniment.
+    const timer = setTimeout(release, 60_000);
+    return () => {
+      clearTimeout(timer);
+      release();
+    };
+  }, [keepAwake]);
 
   const finish = async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
