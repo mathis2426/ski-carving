@@ -1,5 +1,5 @@
 import { GpsPoint } from '../../src/analysis/types';
-import { colorOf, overpassQuery, parseOverpass, pisteKey } from '../../src/pistes/osm';
+import { colorOf, overpassError, overpassQuery, parseOverpass, pisteKey } from '../../src/pistes/osm';
 import { analyzeDay, dayWithoutMap, matchRun, newPistes, projector, runLabel } from '../../src/pistes/match';
 import { SkiMap } from '../../src/pistes/types';
 import { assert, between, eq, suite, test } from './harness';
@@ -147,4 +147,23 @@ test('sans carte : journée « no-map », remontées quand même comptées', () 
   eq(d.lifts.length, 2, 'remontées détectées par l’altitude');
   const empty = analyzeDay(gps, [run1], { ...map, pistes: [], lifts: [] }, null, 0);
   eq(empty.status, 'no-pistes', 'carte vide');
+});
+
+test('erreurs Overpass : serveur saturé ou réponse tronquée détectés', () => {
+  eq(overpassError({ elements: [] }), null, 'réponse normale');
+  eq(overpassError({ elements: [], remark: 'runtime error: Query timed out in "query" at line 1' }) !== null, true, 'délai dépassé');
+  eq(overpassError({ elements: [], remark: 'runtime error: out of memory' }) !== null, true, 'mémoire');
+  eq(overpassError('<html>busy</html>') !== null, true, 'pas du JSON Overpass');
+});
+
+test('remontées : deux télésièges enchaînés après une courte descente restent deux montées', () => {
+  const g = track(
+    [
+      { x: () => -150, y0: 0, y1: 1500, alt0: 1800, alt1: 2300, dur: 360 },
+      { x: () => -150, y0: 1500, y1: 1350, alt0: 2300, alt1: 2240, dur: 30 },
+      { x: () => -150, y0: 1350, y1: 2800, alt0: 2240, alt1: 2700, dur: 360 },
+    ],
+    T0,
+  );
+  eq(dayWithoutMap(g, null, 'no-map', 0).lifts.length, 2, 'pas fusionnées par-dessus la descente');
 });

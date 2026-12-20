@@ -19,14 +19,15 @@ export default function Technique() {
 
   // Objectif : le côté le plus faible de la dernière sortie.
   const turns = last?.runs.flatMap((r) => r.turns) ?? [];
-  const avg = (side: 'left' | 'right') => {
-    const ts = turns.filter((t) => t.side === side);
-    return ts.length ? ts.reduce((s, t) => s + t.edge, 0) / ts.length : 0;
-  };
-  const l = avg('left');
-  const r = avg('right');
+  const left = turns.filter((t) => t.side === 'left');
+  const right = turns.filter((t) => t.side === 'right');
+  const avg = (ts: typeof turns) => (ts.length ? ts.reduce((s, t) => s + t.edge, 0) / ts.length : 0);
+  const l = avg(left);
+  const r = avg(right);
   const weak = l < r ? 'left' : 'right';
-  const showGoal = turns.length > 6 && Math.abs(l - r) >= 4;
+  // Il faut des virages des deux côtés pour comparer (sinon « 0° » d'un côté n'a pas de sens).
+  const showGoal = left.length >= 3 && right.length >= 3 && Math.abs(l - r) >= 4;
+  const hasMotion = !!last?.runs.some((x) => !x.missingMotion);
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 32, paddingHorizontal: 20, gap: 14 }}>
@@ -39,7 +40,14 @@ export default function Technique() {
         </Card>
       ) : null}
 
-      {last ? (
+      {last && !hasMotion ? (
+        <Card>
+          <Label>Dernière sortie · {fmtDate(last.startedAt)}</Label>
+          <Text style={st.muted}>L’AirPod n’a pas envoyé de données pendant tes descentes : pas d’analyse des virages pour cette sortie.</Text>
+        </Card>
+      ) : null}
+
+      {last && hasMotion ? (
         <Card style={{ flexDirection: 'row', alignItems: 'center' }}>
           <View style={{ flex: 1, gap: 4 }}>
             <Label>Dernière sortie · {fmtDate(last.startedAt)}</Label>

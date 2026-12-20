@@ -71,8 +71,11 @@ export type DayInfo = {
   station: string | null;
   /** Premier point GPS de la journée */
   center: { lat: number; lon: number } | null;
-  /** 'ok' : pistes reconnues ; 'no-map' : carte des pistes pas encore téléchargée ; 'no-pistes' : aucune piste connue autour */
-  status: 'ok' | 'no-map' | 'no-pistes';
+  /**
+   * 'ok' : pistes reconnues ; 'no-map' : carte des pistes pas encore téléchargée (on réessaiera) ;
+   * 'no-pistes' : aucune piste connue autour ; 'no-gps' : aucun point GPS enregistré
+   */
+  status: 'ok' | 'no-map' | 'no-pistes' | 'no-gps';
   computedAt: number;
   runs: DayRun[];
   lifts: DayLift[];

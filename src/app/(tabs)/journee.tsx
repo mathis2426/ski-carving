@@ -26,7 +26,8 @@ export default function Journee() {
   const params = useLocalSearchParams<{ id?: string }>();
   const sessions = useSessions();
   const [view, setView] = useState<'liste' | 'carte'>('liste');
-  const [identifying, setIdentifying] = useState(false);
+  // Sortie en cours d'identification (et pas un simple booléen : changer de jour ne doit pas afficher le sablier ailleurs).
+  const [identifyingId, setIdentifyingId] = useState<string | null>(null);
   const [tried, setTried] = useState<Set<string>>(new Set());
 
   const list = useMemo(() => sessions ?? [], [sessions]);
@@ -36,9 +37,9 @@ export default function Journee() {
 
   const identify = useCallback(
     (id: string) => {
-      setIdentifying(true);
+      setIdentifyingId(id);
       setTried((t) => new Set(t).add(id));
-      identifyDay(id).finally(() => setIdentifying(false));
+      identifyDay(id).finally(() => setIdentifyingId((cur) => (cur === id ? null : cur)));
     },
     [],
   );
@@ -46,8 +47,8 @@ export default function Journee() {
   // Pistes pas encore reconnues (sortie récupérée, pas de réseau en fin de journée…) : on réessaie une fois.
   useFocusEffect(
     useCallback(() => {
-      if (s && needsDay(s) && !tried.has(s.id) && !identifying) identify(s.id);
-    }, [s, tried, identifying, identify]),
+      if (s && needsDay(s) && !tried.has(s.id) && !identifyingId) identify(s.id);
+    }, [s, tried, identifyingId, identify]),
   );
 
   const go = (to: number) => router.setParams({ id: list[to]?.id });
@@ -93,11 +94,11 @@ export default function Journee() {
             </Pressable>
           ))}
         </View>
-        <Status s={s} identifying={identifying} onRetry={() => identify(s.id)} />
+        <Status s={s} identifying={identifyingId === s.id} onRetry={() => identify(s.id)} />
       </View>
 
       {view === 'carte' ? (
-        <MapView key={`${s.id}-${s.day?.computedAt ?? 0}`} s={s} width={width} />
+        <MapView key={s.id} s={s} width={width} />
       ) : (
         <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32, gap: 14 }}>
           <View style={st.grid}>
@@ -139,6 +140,12 @@ function Status({ s, identifying, onRetry }: { s: SessionSummary; identifying: b
         <Text style={[st.statusText, { flex: 1 }]}>Pistes pas encore identifiées : il faut du réseau pour télécharger la carte de la station.</Text>
         <Text style={st.retry}>Réessayer</Text>
       </Pressable>
+    );
+  if (s.day.status === 'no-gps')
+    return (
+      <View style={st.status}>
+        <Text style={st.statusText}>Pas de position GPS enregistrée sur cette sortie : impossible de retrouver les pistes.</Text>
+      </View>
     );
   if (s.day.status === 'no-pistes')
     return (
@@ -213,25 +220,35 @@ function MapView({ s, width }: { s: SessionSummary; width: number }) {
   const [gps, setGps] = useState<GpsPoint[] | null>(null);
   const [map, setMap] = useState<SkiMap | null>(null);
   const [selected, setSelected] = useState<number | null>(s.runs.length ? s.runs[0].index : null);
-  // Le composant est recréé pour chaque sortie (et quand ses pistes viennent d'être identifiées) : chargement unique.
+  // Le composant est recréé pour chaque sortie : le tracé GPS n'est lu qu'une fois.
   useEffect(() => {
     let alive = true;
-    loadGps(s.id).then((g) => {
-      if (!alive) return;
-      setGps(g);
-      const c = s.day?.center ?? (g[0] ? { lat: g[0].lat, lon: g[0].lon } : null);
-      if (c) cachedMap(c.lat, c.lon).then((m) => alive && setMap(m)).catch(() => undefined);
-    });
+    loadGps(s.id).then((g) => alive && setGps(g));
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // La carte des pistes, elle, est relue quand l'identification vient de finir (sans perdre la descente choisie).
+  const cLat = s.day?.center?.lat ?? gps?.[0]?.lat ?? null;
+  const cLon = s.day?.center?.lon ?? gps?.[0]?.lon ?? null;
+  const computedAt = s.day?.computedAt ?? 0;
+  useEffect(() => {
+    if (cLat == null || cLon == null) return;
+    let alive = true;
+    cachedMap(cLat, cLon)
+      .then((m) => alive && setMap(m))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [cLat, cLon, computedAt]);
 
   const run = s.runs.find((r) => r.index === selected) ?? null;
   const dayRun = run ? s.day?.runs.find((d) => d.run === run.index) ?? null : null;
-  const sheetH = 150;
-  const mapH = Math.max(240, height - sheetH);
+  // Sans descente, la carte prend toute la hauteur ; sinon la fiche se pose par-dessus le bas de la carte.
+  const sheetH = run ? 150 : 0;
+  const mapH = Math.max(240, height - sheetH + (run ? 20 : 0));
 
   if (!gps) return <ActivityIndicator color={C.accent} style={{ marginTop: 40 }} />;
   if (!gps.length) return <Text style={[st.muted, { paddingHorizontal: 20 }]}>Pas de tracé GPS pour cette sortie.</Text>;
@@ -320,7 +337,7 @@ const st = StyleSheet.create({
   badge: { fontFamily: F.bold, fontSize: 11, color: C.good, backgroundColor: '#12361F', borderRadius: 11, paddingHorizontal: 8, paddingVertical: 3, overflow: 'hidden' },
   liftText: { flex: 1, fontFamily: F.regular, fontSize: 13, color: C.muted },
   osm: { position: 'absolute', right: 8, top: 6, fontFamily: F.regular, fontSize: 10, color: '#334155' },
-  sheet: { backgroundColor: '#0B1626', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16, paddingHorizontal: 20, gap: 10, marginTop: -20 },
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#0B1626', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 16, paddingHorizontal: 20, gap: 10 },
   num: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#FF9F43', alignItems: 'center', justifyContent: 'center' },
   numText: { fontFamily: F.bold, fontSize: 13, color: C.bg },
   cta: { height: 44, borderRadius: 22, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' },

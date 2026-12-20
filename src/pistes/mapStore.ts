@@ -1,8 +1,8 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
 import { haversine } from '../analysis/math';
-import { fetchWithTimeout } from '../net';
-import { overpassQuery, parseOverpass } from './osm';
+import { HttpError, fetchJson } from '../net';
+import { overpassError, overpassQuery, parseOverpass } from './osm';
 import { SkiMap } from './types';
 
 /**
@@ -50,26 +50,40 @@ export async function cachedMap(lat: number, lon: number): Promise<SkiMap | null
   return best;
 }
 
-/** Télécharge les pistes autour d'un point depuis OpenStreetMap (plusieurs serveurs, au cas où). */
+/**
+ * Télécharge les pistes autour d'un point depuis OpenStreetMap. Un serveur surchargé (erreur HTTP,
+ * ou réponse 200 avec une erreur dans « remark ») fait passer au suivant ; une coupure réseau arrête
+ * tout de suite (inutile d'attendre les autres serveurs sans réseau).
+ */
 export async function downloadMap(lat: number, lon: number): Promise<SkiMap> {
   const body = `data=${encodeURIComponent(overpassQuery(lat, lon, RADIUS_M))}`;
   let lastError: unknown = null;
   for (const url of ENDPOINTS) {
+    let json: unknown;
     try {
-      const res = await fetchWithTimeout(
+      json = await fetchJson(
         url,
-        { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json', 'User-Agent': 'SkiCarving/1.0 (app perso)' }, body },
-        60000,
+        { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'SkiCarving/1.0 (app perso)' }, body },
+        35000,
       );
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const map = parseOverpass(await res.json(), { lat, lon }, RADIUS_M, Date.now() / 1000);
+    } catch (e) {
+      lastError = e;
+      if (e instanceof HttpError) continue;
+      break;
+    }
+    const remark = overpassError(json);
+    if (remark) {
+      lastError = new Error(remark);
+      continue;
+    }
+    const map = parseOverpass(json, { lat, lon }, RADIUS_M, Date.now() / 1000);
+    // Une carte vide n'est pas gardée : on redemandera la prochaine fois (OSM peut être complété entre-temps).
+    if (map.pistes.length || map.lifts.length) {
       const f = new File(dir(), nameFor(lat, lon));
       if (!f.exists) f.create();
       await f.write(JSON.stringify(map));
-      return map;
-    } catch (e) {
-      lastError = e;
     }
+    return map;
   }
   throw lastError ?? new Error('Aucun serveur OpenStreetMap disponible');
 }

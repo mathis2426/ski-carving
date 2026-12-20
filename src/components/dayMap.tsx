@@ -59,11 +59,33 @@ export function DayMap({
     const ox = (width - k * (maxX - minX)) / 2;
     const oy = (height - k * (maxY - minY)) / 2;
     const toScreen = ([x, y]: [number, number]): [number, number] => [ox + k * (x - minX), oy + k * (maxY - y)];
-    const visible = (line: LatLon[]) => line.some((p) => {
-      const [x, y] = proj(p);
-      return x >= minX && x <= maxX && y >= minY && y <= maxY;
-    });
-    const pathOf = (line: [number, number][]) => line.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('');
+    // Visible si la boîte englobante du tracé croise le cadre (même une piste qui le traverse sans point dedans).
+    const visible = (line: LatLon[]) => {
+      let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
+      for (const p of line) {
+        const [x, y] = proj(p);
+        if (x < a) a = x;
+        if (x > b) b = x;
+        if (y < c) c = y;
+        if (y > d) d = y;
+      }
+      return b >= minX && a <= maxX && d >= minY && c <= maxY;
+    };
+    // On saute les points à moins de 1,5 px du précédent : invisible à l'œil, beaucoup moins de travail pour le SVG.
+    const pathOf = (line: [number, number][]) => {
+      let out = '';
+      let lx = 0;
+      let ly = 0;
+      for (let i = 0; i < line.length; i++) {
+        const [x, y] = line[i];
+        const last = i === line.length - 1;
+        if (i && !last && Math.abs(x - lx) < 1.5 && Math.abs(y - ly) < 1.5) continue;
+        out += `${out ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`;
+        lx = x;
+        ly = y;
+      }
+      return out;
+    };
     const geo = (line: LatLon[]) => pathOf(line.map((p) => toScreen(proj(p))));
 
     const pistes = (map?.pistes ?? []).filter((p) => visible(p.line)).map((p) => ({ id: p.id, d: geo(p.line), color: PISTE_ON_SNOW[p.color], area: p.area }));
@@ -75,11 +97,11 @@ export function DayMap({
         return { id: l.id, a, b };
       });
     const screen = xy.map(toScreen);
-    // Une journée entière en pointillés : un point sur 3 suffit à l'écran.
-    const full = pathOf(screen.filter((_, i) => i % 3 === 0 || i === screen.length - 1));
+    const full = pathOf(screen);
     const runPaths = runs.map((r) => {
       const line: [number, number][] = [];
-      for (let i = 0; i < pts.length; i++) if (pts[i].t >= r.start && pts[i].t <= r.end) line.push(screen[i]);
+      // Les points sont dans l'ordre du temps : on s'arrête dès qu'on dépasse la fin.
+      for (let i = 0; i < pts.length && pts[i].t <= r.end; i++) if (pts[i].t >= r.start) line.push(screen[i]);
       return { index: r.index, d: pathOf(line), start: line[0] ?? null };
     });
     return { pistes, lifts, full, runPaths };

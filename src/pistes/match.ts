@@ -105,10 +105,10 @@ export function matchRun(points: GpsPoint[], gs: Group[], proj: Projector): DayS
   const pts = points.filter((p) => p.acc == null || p.acc <= MATCH.maxAccM);
   if (pts.length < 2) return [];
   const xy = pts.map((p) => proj([p.lat, p.lon]));
-  // Coût d'observation de chaque piste pour chaque point (−1 = « hors piste », dernier état).
+  // Coût d'observation de chaque piste pour un point (dernier état = « hors piste »), calculé au fil de l'eau.
   const n = gs.length;
   const OFF = n;
-  const cost: Float64Array[] = xy.map((p) => {
+  const costAt = (p: XY) => {
     const c = new Float64Array(n + 1);
     for (let k = 0; k < n; k++) {
       let d = Infinity;
@@ -117,11 +117,12 @@ export function matchRun(points: GpsPoint[], gs: Group[], proj: Projector): DayS
     }
     c[OFF] = MATCH.offCost;
     return c;
-  });
+  };
   // Viterbi : chemin de coût minimal.
-  let prev = Float64Array.from(cost[0]);
+  let prev = costAt(xy[0]);
   const back: Int32Array[] = [];
   for (let i = 1; i < xy.length; i++) {
+    const cost = costAt(xy[i]);
     let best = 0;
     for (let k = 1; k <= n; k++) if (prev[k] < prev[best]) best = k;
     const cur = new Float64Array(n + 1);
@@ -130,10 +131,10 @@ export function matchRun(points: GpsPoint[], gs: Group[], proj: Projector): DayS
       const stay = prev[k];
       const jump = prev[best] + MATCH.switchCost;
       if (stay <= jump) {
-        cur[k] = stay + cost[i][k];
+        cur[k] = stay + cost[k];
         from[k] = k;
       } else {
-        cur[k] = jump + cost[i][k];
+        cur[k] = jump + cost[k];
         from[k] = best;
       }
     }
@@ -196,7 +197,7 @@ function matchLift(points: GpsPoint[], lifts: { lift: Lift; shape: Shape }[], pr
   let best: Lift | null = null;
   let bestD = Infinity;
   for (const { lift, shape: s } of lifts) {
-    const ds = xy.map((p) => distTo(p, s, MATCH.liftMaxDistM * 2)).sort((a, b) => a - b);
+    const ds = xy.map((p) => distTo(p, s, MATCH.liftMaxDistM * 2)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
     const median = ds[Math.floor(ds.length / 2)];
     if (median < bestD) {
       bestD = median;
@@ -209,6 +210,7 @@ function matchLift(points: GpsPoint[], lifts: { lift: Lift; shape: Shape }[], pr
 /** Montées en remontée mécanique : blocs de points « montée » assez longs. */
 function liftRides(gps: GpsPoint[]): [number, number][] {
   const acts = classify(gps);
+  // Indices [début, fin] des blocs de montée.
   const out: [number, number][] = [];
   let a = -1;
   for (let i = 0; i <= gps.length; i++) {
@@ -216,20 +218,33 @@ function liftRides(gps: GpsPoint[]): [number, number][] {
     if (up && a < 0) a = i;
     if (!up && a >= 0) {
       const last = out[out.length - 1];
-      // Un arrêt court du télésiège ne coupe pas la montée en deux.
-      if (last && gps[a].t - last[1] <= 45) last[1] = gps[i - 1].t;
-      else out.push([gps[a].t, gps[i - 1].t]);
+      // Un arrêt court du télésiège ne coupe pas la montée en deux… sauf s'il y a eu une descente entre les deux.
+      const descended = last ? acts.slice(last[1] + 1, a).includes('descent') : false;
+      if (last && gps[a].t - gps[last[1]].t <= 45 && !descended) last[1] = i - 1;
+      else out.push([a, i - 1]);
       a = -1;
     }
   }
-  return out.filter(([s, e]) => e - s >= MATCH.liftMinS);
+  return out.map(([i, j]): [number, number] => [gps[i].t, gps[j].t]).filter(([s, e]) => e - s >= MATCH.liftMinS);
 }
 
 // ---------------------------------------------------------------- journée
+/** Premier indice dont le temps est ≥ t (points triés par temps). */
+function firstAtOrAfter(gps: GpsPoint[], t: number): number {
+  let lo = 0;
+  let hi = gps.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (gps[mid].t < t) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
 const emptyByColor = (): Record<Couleur, number> => ({ verte: 0, bleue: 0, rouge: 0, noire: 0, inconnue: 0 });
 
 /** Journée vide : pas de carte des pistes (encore) disponible. */
-export function dayWithoutMap(gps: GpsPoint[], station: string | null, status: 'no-map' | 'no-pistes', now: number): DayInfo {
+export function dayWithoutMap(gps: GpsPoint[], station: string | null, status: 'no-map' | 'no-pistes' | 'no-gps', now: number): DayInfo {
   const first = gps[0];
   return {
     v: 1,
@@ -238,7 +253,7 @@ export function dayWithoutMap(gps: GpsPoint[], station: string | null, status: '
     status,
     computedAt: now,
     runs: [],
-    lifts: liftRides(gps).map(([start, end]) => ({ start, end, name: null, kind: null })),
+    lifts: gps.length ? liftRides(gps).map(([start, end]) => ({ start, end, name: null, kind: null })) : [],
     metersByColor: emptyByColor(),
     pisteKeys: [],
   };
@@ -250,7 +265,7 @@ export function analyzeDay(gps: GpsPoint[], runs: Pick<RunAnalysis, 'index' | 's
   const proj = projector(map.center.lat, map.center.lon);
   const gs = groups(map.pistes, proj);
   const liftShapes = map.lifts.map((lift) => ({ lift, shape: shape(lift.line, proj) }));
-  const between = (a: number, b: number) => gps.filter((p) => p.t >= a && p.t <= b);
+  const between = (a: number, b: number) => gps.slice(firstAtOrAfter(gps, a), firstAtOrAfter(gps, b + 1e-6));
 
   const dayRuns: DayRun[] = runs.map((r) => {
     const segments = matchRun(between(r.start, r.end), gs, proj);

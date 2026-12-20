@@ -33,7 +33,7 @@ export default function Home() {
   const last = sessions?.[0];
   const lastBest = last ? bestRun(last.runs) : null;
   const level = sessions ? levelOf(sessions) : null;
-  const cond = useConditions(last?.day?.center ?? null);
+  const cond = useConditions(last?.day?.center ?? null, sessions !== null);
   const today = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   const stats = last ? dayStats(last, sessions ?? []) : null;
 
@@ -99,7 +99,7 @@ export default function Home() {
                         </Text>
                         <Text style={st.muted} numberOfLines={1}>
                           {skyLabel(w.base.now.code)}
-                          {w.base.now.wind != null ? ` · vent ${Math.round((w.top ?? w.base).now.wind ?? w.base.now.wind)} km/h` : ''}
+                          {w.top?.now.wind != null ? ` · vent ${Math.round(w.top.now.wind)} km/h au sommet` : w.base.now.wind != null ? ` · vent ${Math.round(w.base.now.wind)} km/h` : ''}
                         </Text>
                       </>
                     ) : (

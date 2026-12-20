@@ -75,6 +75,17 @@ const toLine = (g: (OsmGeom | null)[] | undefined): LatLon[] =>
 
 const closed = (line: LatLon[]) => line.length > 3 && line[0][0] === line[line.length - 1][0] && line[0][1] === line[line.length - 1][1];
 
+/**
+ * Erreur signalée par Overpass dans une réponse HTTP 200 (« remark » : délai dépassé, mémoire…),
+ * null si la réponse est utilisable.
+ */
+export function overpassError(json: unknown): string | null {
+  const o = json as { remark?: unknown; elements?: unknown } | null;
+  if (!o || typeof o !== 'object' || !Array.isArray(o.elements)) return 'Réponse Overpass illisible';
+  const remark = typeof o.remark === 'string' ? o.remark : '';
+  return /error|timed out|timeout|out of memory/i.test(remark) ? remark : null;
+}
+
 /** Transforme la réponse JSON d'Overpass en carte des pistes. */
 export function parseOverpass(json: unknown, center: { lat: number; lon: number }, radiusM: number, fetchedAt: number): SkiMap {
   const elements: OsmElement[] = Array.isArray((json as { elements?: unknown })?.elements) ? (json as { elements: OsmElement[] }).elements : [];

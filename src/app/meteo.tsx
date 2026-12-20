@@ -27,7 +27,7 @@ const uvLabel = (uv: number) => (uv < 3 ? 'Faible' : uv < 6 ? 'Modéré' : uv < 
 export default function Meteo() {
   const insets = useSafeAreaInsets();
   const sessions = useSessions();
-  const cond = useConditions(sessions?.[0]?.day?.center ?? null);
+  const cond = useConditions(sessions?.[0]?.day?.center ?? null, sessions !== null);
   const [refreshing, setRefreshing] = useState(false);
   const station = cond.station;
   const w = cond.weather;
@@ -138,7 +138,7 @@ export default function Meteo() {
           ) : null}
           {b.pistesOuvertes != null ? <Gauge label="Pistes ouvertes" open={b.pistesOuvertes} total={b.pistesTotal} /> : null}
           {b.remonteesOuvertes != null ? <Gauge label="Remontées ouvertes" open={b.remonteesOuvertes} total={b.remonteesTotal} /> : null}
-          {b.releveLe ? <Text style={st.small}>Relevé de la station : {new Date(b.releveLe).toLocaleString('fr-FR', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}</Text> : null}
+          {b.releveLe && Number.isFinite(Date.parse(b.releveLe)) ? <Text style={st.small}>Relevé de la station : {new Date(b.releveLe).toLocaleString('fr-FR', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}</Text> : null}
         </Card>
       ) : cond.status === 'ok' ? (
         <Card>

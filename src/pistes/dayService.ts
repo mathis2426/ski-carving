@@ -18,15 +18,23 @@ export function identifyDay(id: string, gpsGiven?: GpsPoint[]): Promise<DayInfo 
   const p = (async () => {
     const gps = gpsGiven ?? (await loadGps(id));
     const summary = await loadSession(id);
-    if (!summary || !gps.length) return null;
+    if (!summary) return null;
+    if (!gps.length) {
+      // Aucun point GPS : rien à identifier, et inutile de réessayer.
+      const day = dayWithoutMap(gps, summary.place, 'no-gps', Date.now() / 1000);
+      await saveSummary({ ...summary, day });
+      return day;
+    }
     const first = gps[0];
     const station = await stationNear(first.lat, first.lon).catch(() => null);
     const name = station ? stationLabel(station) : summary.place;
     const map = await ensureMap(first.lat, first.lon).catch(() => null);
     const now = Date.now() / 1000;
     const day = map ? analyzeDay(gps, summary.runs, map, name, now) : dayWithoutMap(gps, name, 'no-map', now);
-    // Le résumé a pu changer pendant le calcul (lieu renommé) : on relit avant d'écrire.
-    const latest = (await loadSession(id)) ?? summary;
+    // Le résumé a pu changer pendant le calcul (lieu renommé, sortie supprimée) : on relit avant d'écrire,
+    // et on ne recrée jamais une sortie supprimée entre-temps.
+    const latest = await loadSession(id);
+    if (!latest) return null;
     await saveSummary({ ...latest, day });
     return day;
   })()

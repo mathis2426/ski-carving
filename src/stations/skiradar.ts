@@ -108,7 +108,9 @@ export const stationLabel = (s: Station) => s.domaine ?? s.name;
 export function freshBulletin(s: Station, nowS: number): Bulletin | null {
   const b = s.bulletin;
   if (!b) return null;
+  // Sans date lisible, impossible de savoir s'il est du jour : on ne l'affiche pas.
   const t = b.releveLe ? Date.parse(b.releveLe) / 1000 : NaN;
-  if (Number.isFinite(t) && nowS - t > 36 * 3600) return null;
-  return b;
+  if (!Number.isFinite(t) || nowS - t > 36 * 3600) return null;
+  const useful = [b.basCm, b.hautCm, b.pistesOuvertes, b.remonteesOuvertes].some((x) => x != null);
+  return useful ? b : null;
 }
