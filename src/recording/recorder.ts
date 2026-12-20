@@ -9,6 +9,9 @@ import { currentActivity, findRuns, Activity, SEGMENT } from '../analysis/segmen
 import { CalibStep, LiveEdge } from '../analysis/liveEdge';
 import { lateralSignal } from '../analysis/turns';
 import { GpsPoint, MotionSample, RunAnalysis, SessionSummary } from '../analysis/types';
+import { currentPosition, getStations } from '../conditions/store';
+import { identifyDay } from '../pistes/dayService';
+import { ensureMap } from '../pistes/mapStore';
 import { appendRaw, saveSummary } from '../storage/sessions';
 import { createMotionClock } from './clock';
 
@@ -336,9 +339,20 @@ async function startNow(): Promise<boolean> {
     set({ status: 'idle', sessionId: null, startedAt: null, error: `GPS indisponible : ${String(e)}` });
     return false;
   }
+  prefetchStation();
   timers.forEach(clearInterval);
   timers = [setInterval(tickLive, 250), setInterval(tickRuns, 5000), setInterval(flush, 10000)];
   return true;
+}
+
+/**
+ * Au démarrage, on a souvent encore du réseau au pied des pistes : on en profite pour télécharger
+ * la carte des pistes et les stations, utilisées sans réseau en fin de journée.
+ */
+function prefetchStation() {
+  currentPosition()
+    .then((p) => (p ? Promise.all([ensureMap(p.lat, p.lon), getStations()]) : null))
+    .catch(() => undefined);
 }
 
 /** Recalibre : rester immobile 1,5 s skis à plat, puis pencher le pied vers la droite. */
@@ -413,5 +427,7 @@ async function finishSession(id: string, startedAt: number): Promise<SessionSumm
   }
   const summary = analyzeSession(id, startedAt, Date.now() / 1000, place, motion, gps);
   await saveSummary(summary);
+  // Pistes de la journée : en arrière-plan, sans retarder l'affichage du bilan.
+  identifyDay(id, gps).catch(() => undefined);
   return summary;
 }

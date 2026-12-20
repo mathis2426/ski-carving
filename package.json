@@ -37,7 +37,9 @@
     "web": "expo start --web",
     "test:analyse": "tsx scripts/simulate.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx scripts/tests/index.ts && tsx scripts/simulate.ts"
+    "test": "tsx scripts/tests/index.ts && tsx scripts/simulate.ts",
+    "lint": "expo lint",
+    "check:live": "tsx scripts/check-live.ts"
   },
   "private": true
 }

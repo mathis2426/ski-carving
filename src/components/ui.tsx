@@ -51,7 +51,13 @@ export function Tile({ label, value, unit, delta }: { label: string; value: stri
 }
 
 export function PisteDiamond({ color, size = 14 }: { color: string; size?: number }) {
-  return <View style={{ width: size, height: size, borderRadius: 3, backgroundColor: color, transform: [{ rotate: '45deg' }] }} />;
+  // Losange noir sur fond sombre : un liseré clair le rend visible.
+  const dark = color === '#0B0F14';
+  return (
+    <View
+      style={{ width: size, height: size, borderRadius: 3, backgroundColor: color, transform: [{ rotate: '45deg' }], borderWidth: dark ? 1.5 : 0, borderColor: C.text }}
+    />
+  );
 }
 
 export const s = StyleSheet.create({
