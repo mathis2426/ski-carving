@@ -4,7 +4,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import { Chairlift, EdgeGauge, PisteTrace, RidgeFooter } from '../components/illustrations';
 import { BackButton, Label } from '../components/ui';
@@ -64,6 +64,21 @@ export default function Session() {
     );
   }
 
+  const silentFor = rec.sensorSilentS < 60 ? `${rec.sensorSilentS} s` : `${Math.floor(rec.sensorSilentS / 60)} min ${String(rec.sensorSilentS % 60).padStart(2, '0')} s`;
+  const lostBanner =
+    rec.status === 'recording' && rec.sensorSilentS > 0 ? (
+      <View style={st.lost} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+        <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+          <Path d="M12 3 L22 20 H2 Z" stroke={C.bg} strokeWidth={2.2} strokeLinejoin="round" />
+          <Path d="M12 10 v4.5 M12 17.2 v0.3" stroke={C.bg} strokeWidth={2.2} strokeLinecap="round" />
+        </Svg>
+        <View style={{ flex: 1 }}>
+          <Text style={st.lostTitle}>AirPod sans données depuis {silentFor}</Text>
+          <Text style={st.lostText}>Vérifie qu’il est bien fixé et sorti du boîtier. Le GPS continue d’enregistrer.</Text>
+        </View>
+      </View>
+    ) : null;
+
   const header = (
     <View style={[st.headerRow, { marginTop: insets.top + 12 }]}>
       {onLift ? (
@@ -118,7 +133,10 @@ export default function Session() {
         <View style={StyleSheet.absoluteFill}>
           <Chairlift width={width} />
         </View>
-        <View style={{ paddingHorizontal: 20 }}>{header}</View>
+        <View style={{ paddingHorizontal: 20, gap: 10 }}>
+          {header}
+          {lostBanner}
+        </View>
         <View style={{ position: 'absolute', top: 300, left: 20, right: 20, gap: 12 }}>
           <Label>Ta dernière descente</Label>
           <View style={st.lastCard}>
@@ -161,6 +179,7 @@ export default function Session() {
       </View>
       <View style={{ paddingHorizontal: 20, gap: 10 }}>
         {header}
+        {lostBanner}
         <View style={{ alignItems: 'center', marginTop: 8 }}>
           <EdgeGauge angle={edge} />
           <Text style={st.edge}>{Math.abs(Math.round(edge))}°</Text>
@@ -228,6 +247,9 @@ const st = StyleSheet.create({
   advice: { backgroundColor: C.card, borderRadius: 22, paddingVertical: 14, paddingHorizontal: 16 },
   body: { fontFamily: F.regular, fontSize: 15, lineHeight: 22, color: C.text },
   error: { fontFamily: F.medium, fontSize: 14, color: C.danger, textAlign: 'center' },
+  lost: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.danger, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 14 },
+  lostTitle: { fontFamily: F.bold, fontSize: 15, color: C.bg },
+  lostText: { fontFamily: F.medium, fontSize: 13, lineHeight: 18, color: C.bg, marginTop: 2 },
   calib: { alignSelf: 'center', minHeight: 44, paddingHorizontal: 16, justifyContent: 'center' },
   calibText: { fontFamily: F.semibold, fontSize: 14, color: C.accent },
 });

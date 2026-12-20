@@ -25,6 +25,8 @@ export type RecorderState = {
   sensorConnected: boolean;
   sensorLocation: SensorLocation | null;
   sensorHz: number;
+  /** Secondes sans données de l'AirPod pendant l'enregistrement (0 si tout va bien) */
+  sensorSilentS: number;
   gpsReady: boolean;
   gpsAccuracy: number | null;
   /** Inclinaison latérale actuelle (degrés, positive à droite) */
@@ -46,6 +48,7 @@ let state: RecorderState = {
   sensorConnected: false,
   sensorLocation: null,
   sensorHz: 0,
+  sensorSilentS: 0,
   gpsReady: false,
   gpsAccuracy: null,
   liveEdge: 0,
@@ -105,7 +108,7 @@ export function startSensor() {
   if (sensorStarted || !HeadphoneMotion) return;
   sensorStarted = true;
   HeadphoneMotion.addListener('onMotion', onMotion);
-  HeadphoneMotion.addListener('onConnection', (e) => set({ sensorConnected: e.connected }));
+  HeadphoneMotion.addListener('onConnection', (e) => setConnected(e.connected));
   HeadphoneMotion.addListener('onError', (e) => set({ error: e.message }));
   HeadphoneMotion.start();
   // État du capteur, rafraîchi chaque seconde même hors enregistrement.
@@ -116,8 +119,16 @@ export function startSensor() {
     const span = recentTimes.length > 1 ? recentTimes[recentTimes.length - 1] - recentTimes[0] : 0;
     const hz = span > 0 && now - lastSampleWall < 2 ? (recentTimes.length - 1) / span : 0;
     const connected = now - lastSampleWall < 2;
-    if (Math.abs(hz - state.sensorHz) > 0.5 || connected !== state.sensorConnected) set({ sensorHz: hz, sensorConnected: connected });
+    if (Math.abs(hz - state.sensorHz) > 0.5) set({ sensorHz: hz });
+    setConnected(connected);
   }, 1000);
+}
+
+function setConnected(connected: boolean) {
+  if (connected === state.sensorConnected) return;
+  // AirPod perdu en pleine session : on prévient (bandeau rouge + vibration).
+  if (!connected && recording()) buzz('warning');
+  set({ sensorConnected: connected });
 }
 
 // ---------------------------------------------------------------- GPS en arrière-plan
@@ -183,9 +194,12 @@ function tickLive() {
   const now = Date.now() / 1000;
   const elapsed = elapsedBefore + (recording() ? now - resumedAt : 0);
   const calibrating = liveEdge.calibrating;
+  // Depuis quand l'AirPod n'envoie plus rien (ou depuis la reprise, s'il n'a jamais rien envoyé).
+  const silent = recording() ? Math.floor(now - Math.max(lastSampleWall, resumedAt)) : 0;
+  const sensorSilentS = silent >= 3 ? silent : 0;
   // Calibration terminée : on peut partir.
   if (state.calibrating && !calibrating) buzz('success');
-  set({ elapsed, activity: currentActivity(gps), liveEdge: liveAngle, calibrating });
+  set({ elapsed, activity: currentActivity(gps), liveEdge: liveAngle, calibrating, sensorSilentS });
 }
 
 function tickRuns() {
@@ -302,7 +316,7 @@ export function recalibrate() {
 export async function pause() {
   if (state.status !== 'recording') return;
   elapsedBefore += Date.now() / 1000 - resumedAt;
-  set({ status: 'paused' });
+  set({ status: 'paused', sensorSilentS: 0 });
   try {
     await stopLocation();
   } catch (e) {
@@ -341,7 +355,7 @@ export async function stop(): Promise<SessionSummary | null> {
     gps = [];
     pendingMotion = [];
     pendingGps = [];
-    set({ status: 'idle', sessionId: null, startedAt: null, runs: [], liveTurns: 0, elapsed: 0 });
+    set({ status: 'idle', sessionId: null, startedAt: null, runs: [], liveTurns: 0, elapsed: 0, sensorSilentS: 0 });
   }
 }
 
