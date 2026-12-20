@@ -48,3 +48,6 @@ export const fmtDuration = (s: number) => {
 };
 
 export const fmtNum = (x: number, d = 0) => x.toFixed(d).replace('.', ',');
+
+/** Nom de lieu saisi à la main : espaces normalisés, 40 caractères max, null si vide. */
+export const cleanPlace = (place: string) => place.trim().replace(/\s+/g, ' ').slice(0, 40).trim() || null;

@@ -1,4 +1,5 @@
 import { analyzeSession } from '../../src/analysis/session';
+import { cleanPlace } from '../../src/theme';
 import { GPS_HEADER, MOTION_HEADER, gpsLines, motionLines, parseGpsCsv, parseMotionCsv, rebuildSummary, startFromId } from '../../src/storage/csv';
 import { assert, eq, near, suite, test } from './harness';
 import { Day, alternating, randomMount, rng } from './sim';
@@ -68,4 +69,10 @@ test('sortie interrompue en pleine écriture : même analyse que l’original', 
   near(s.turnCount, ref.turnCount, 1, 'virages');
   near(s.startedAt, d.gps[0].t, 0.01, 'début');
   assert(s.endedAt >= s.startedAt, 'fin après le début');
+});
+
+test('renommer le lieu : espaces nettoyés, vide = aucun lieu', () => {
+  eq(cleanPlace('  Val   Thorens '), 'Val Thorens', 'espaces');
+  eq(cleanPlace('   '), null, 'vide');
+  eq(cleanPlace('x'.repeat(60))?.length, 40, 'longueur max');
 });

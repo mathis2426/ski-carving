@@ -1,6 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
 import { GpsPoint, MotionSample, SessionSummary } from '../analysis/types';
+import { cleanPlace } from '../theme';
 import { GPS_HEADER, MOTION_HEADER, gpsLines, motionLines } from './csv';
 
 const root = () => {
@@ -58,8 +59,7 @@ export function deleteSession(id: string) {
 export async function renameSession(id: string, place: string) {
   const s = await loadSession(id);
   if (!s) return;
-  const clean = place.trim().replace(/\s+/g, ' ').slice(0, 40);
-  await saveSummary({ ...s, place: clean || null });
+  await saveSummary({ ...s, place: cleanPlace(place) });
 }
 
 /** Sorties dont l'enregistrement a été interrompu : des CSV, mais pas de summary.json. */

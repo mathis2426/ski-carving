@@ -1,13 +1,52 @@
-import { Link } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { router } from 'expo-router';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { LEVELS, levelOf } from '../analysis/session';
 import { MountainChart } from '../components/illustrations';
 import { BackButton, Card, Chevron, Label, Tile } from '../components/ui';
+import { SessionSummary } from '../analysis/types';
+import { deleteSession, renameSession } from '../storage/sessions';
 import { useSessions } from '../storage/useSessions';
 import { C, F, fmtDate } from '../theme';
+
+const titleOf = (s: SessionSummary) => [s.place, fmtDate(s.startedAt)].filter(Boolean).join(' · ');
+
+/** Appui long sur une sortie : renommer le lieu ou supprimer (feuilles natives d'iOS). */
+function manage(s: SessionSummary) {
+  const rename = () =>
+    Alert.prompt(
+      'Lieu de la sortie',
+      `Sortie du ${fmtDate(s.startedAt)}`,
+      [
+        { text: 'Annuler', style: 'cancel' },
+        { text: 'Enregistrer', isPreferred: true, onPress: (v?: string) => void renameSession(s.id, v ?? '').catch(() => Alert.alert('Impossible de renommer la sortie.')) },
+      ],
+      'plain-text',
+      s.place ?? '',
+    );
+  const remove = () =>
+    Alert.alert('Supprimer cette sortie ?', `${titleOf(s)} : ses descentes et son analyse seront effacées. Ça ne peut pas être annulé.`, [
+      { text: 'Annuler', style: 'cancel' },
+      {
+        text: 'Supprimer',
+        style: 'destructive',
+        onPress: () => {
+          try {
+            deleteSession(s.id);
+          } catch {
+            Alert.alert('Impossible de supprimer la sortie.');
+          }
+        },
+      },
+    ]);
+  Alert.alert(titleOf(s), undefined, [
+    { text: 'Renommer le lieu', onPress: rename },
+    { text: 'Supprimer la sortie', style: 'destructive', onPress: remove },
+    { text: 'Annuler', style: 'cancel' },
+  ]);
+}
 
 export default function Progression() {
   const insets = useSafeAreaInsets();
@@ -88,22 +127,32 @@ export default function Progression() {
       {sessions && sessions.length > 0 ? (
         <View style={{ gap: 8 }}>
           <Label>Sorties</Label>
+          <Text style={st.muted}>Appui long sur une sortie pour renommer son lieu ou la supprimer.</Text>
           {sessions.map((s) => {
             const best = s.runs.reduce((b, r, i) => (r.score > s.runs[b].score ? i : b), 0);
             return (
-              <Link key={s.id} href={{ pathname: '/descente/[id]/[run]', params: { id: s.id, run: String(best) } }} asChild disabled={!s.runs.length}>
-                <Pressable style={st.row}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={st.rowTitle}>{[s.place, fmtDate(s.startedAt)].filter(Boolean).join(' · ')}</Text>
-                    <Text style={st.muted}>
-                      {s.runs.length} descente{s.runs.length > 1 ? 's' : ''}
-                      {s.score === record && record > 0 ? ' · record' : ''}
-                    </Text>
-                  </View>
-                  <Text style={st.rowScore}>{s.score || '–'}</Text>
-                  <Chevron />
-                </Pressable>
-              </Link>
+              <Pressable
+                key={s.id}
+                onPress={() => (s.runs.length ? router.push({ pathname: '/descente/[id]/[run]', params: { id: s.id, run: String(best) } }) : manage(s))}
+                style={({ pressed }) => [st.row, pressed && { opacity: 0.85 }]}
+                accessibilityRole="button"
+                accessibilityLabel={`${titleOf(s)}, score ${s.score || 'aucun'}`}
+                accessibilityHint="Appui long pour renommer ou supprimer"
+                accessibilityActions={[{ name: 'longpress', label: 'Renommer ou supprimer' }]}
+                onAccessibilityAction={() => manage(s)}
+                delayLongPress={500}
+                onLongPress={() => manage(s)}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={st.rowTitle}>{titleOf(s)}</Text>
+                  <Text style={st.muted}>
+                    {s.runs.length ? `${s.runs.length} descente${s.runs.length > 1 ? 's' : ''}` : 'Aucune descente détectée'}
+                    {s.score === record && record > 0 ? ' · record' : ''}
+                  </Text>
+                </View>
+                <Text style={st.rowScore}>{s.score || '–'}</Text>
+                {s.runs.length ? <Chevron /> : null}
+              </Pressable>
             );
           })}
         </View>
