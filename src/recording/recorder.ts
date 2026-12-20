@@ -4,11 +4,12 @@ import * as TaskManager from 'expo-task-manager';
 import HeadphoneMotion, { HeadphoneMotionSample, SensorLocation } from '../../modules/headphone-motion';
 import { analyzeRun } from '../analysis/run';
 import { analyzeSession } from '../analysis/session';
-import { currentActivity, findRuns, Activity } from '../analysis/segmentation';
+import { currentActivity, findRuns, Activity, SEGMENT } from '../analysis/segmentation';
 import { LiveEdge } from '../analysis/liveEdge';
 import { lateralSignal } from '../analysis/turns';
 import { GpsPoint, MotionSample, RunAnalysis, SessionSummary } from '../analysis/types';
 import { appendRaw, saveSummary } from '../storage/sessions';
+import { createMotionClock } from './clock';
 
 const LOCATION_TASK = 'ski-carving-location';
 
@@ -70,7 +71,7 @@ let motion: MotionSample[] = [];
 let gps: GpsPoint[] = [];
 let pendingMotion: MotionSample[] = [];
 let pendingGps: GpsPoint[] = [];
-let clockOffset: number | null = null;
+const clock = createMotionClock();
 let recentTimes: number[] = [];
 let lastSampleWall = 0;
 let lastRunEnd = 0;
@@ -87,8 +88,7 @@ let sensorStarted = false;
 
 function onMotion(s: HeadphoneMotionSample) {
   const wall = Date.now() / 1000;
-  if (clockOffset == null) clockOffset = wall - s.timestamp;
-  const t = s.timestamp + clockOffset;
+  const t = clock.toUnix(s.timestamp, wall);
   lastSampleWall = wall;
   recentTimes.push(t);
   if (state.sensorLocation !== s.sensorLocation) set({ sensorLocation: s.sensorLocation });
@@ -140,7 +140,19 @@ function onLocation(l: Location.LocationObject) {
   pendingGps.push(p);
 }
 
-async function startLocation() {
+// Les démarrages / arrêts du GPS sont exécutés dans l'ordre des appels : sans ça, un
+// « Pause » puis « Reprendre » rapides pouvaient se croiser et laisser le GPS coupé.
+let locationChain: Promise<unknown> = Promise.resolve();
+const inOrder = <T>(op: () => Promise<T>): Promise<T> => {
+  const p = locationChain.then(op, op);
+  locationChain = p.catch(() => undefined);
+  return p;
+};
+
+const startLocation = () => inOrder(startLocationNow);
+const stopLocation = () => inOrder(stopLocationNow);
+
+async function startLocationNow() {
   await Location.startLocationUpdatesAsync(LOCATION_TASK, {
     accuracy: Location.Accuracy.BestForNavigation,
     activityType: Location.ActivityType.Fitness,
@@ -151,7 +163,7 @@ async function startLocation() {
   });
 }
 
-async function stopLocation() {
+async function stopLocationNow() {
   if (await Location.hasStartedLocationUpdatesAsync(LOCATION_TASK)) await Location.stopLocationUpdatesAsync(LOCATION_TASK);
 }
 
@@ -167,7 +179,9 @@ function tickRuns() {
   // pour les afficher sur le télésiège.
   const now = Date.now() / 1000;
   const window = gps.filter((p) => p.t >= lastRunEnd - 30);
-  const found = findRuns(window).filter(([a, b]) => a > lastRunEnd && now - b > 20);
+  // On attend que la descente ne puisse plus être prolongée par un arrêt court (fusion),
+  // sinon sa suite serait ignorée en direct.
+  const found = findRuns(window).filter(([a, b]) => a > lastRunEnd && now - b > SEGMENT.mergeGap + 5);
   if (found.length) {
     const runs = [...state.runs];
     for (const [a, b] of found) {
@@ -177,31 +191,60 @@ function tickRuns() {
     set({ runs });
   }
   // Virages de la descente en cours, approximatifs.
-  const current = motion.filter((m) => m.t > lastRunEnd);
-  if (state.activity === 'descent' && current.length > 100) {
-    const lat = lateralSignal(current.slice(-25 * 240));
+  // Seulement les 4 dernières minutes : pas de parcours des 360 000 échantillons toutes les 5 s.
+  const current = state.activity === 'descent' ? motion.slice(-25 * 240).filter((m) => m.t > lastRunEnd) : [];
+  if (current.length > 100) {
+    const lat = lateralSignal(current);
     let n = 0;
     if (lat) for (let i = 1; i < lat.angle.length; i++) if (Math.sign(lat.angle[i]) !== Math.sign(lat.angle[i - 1]) && Math.abs(lat.angle[i]) > 2) n++;
     set({ liveTurns: n });
   } else if (state.liveTurns) set({ liveTurns: 0 });
 }
 
-async function flush() {
-  if (!state.sessionId) return;
+// Une seule écriture à la fois dans les CSV : deux ajouts simultanés pouvaient s'entrelacer.
+let flushChain: Promise<void> = Promise.resolve();
+
+function flush(): Promise<void> {
+  flushChain = flushChain.then(flushNow);
+  return flushChain;
+}
+
+async function flushNow() {
+  const id = state.sessionId;
+  if (!id) return;
   const m = pendingMotion;
   const g = pendingGps;
+  if (!m.length && !g.length) return;
   pendingMotion = [];
   pendingGps = [];
   try {
-    await appendRaw(state.sessionId, m, g);
+    await appendRaw(id, m, g);
   } catch (e) {
+    // On garde les données pour la prochaine tentative (si c'est toujours la même session).
+    if (state.sessionId === id) {
+      pendingMotion = m.concat(pendingMotion);
+      pendingGps = g.concat(pendingGps);
+    }
     set({ error: `Sauvegarde impossible : ${String(e)}` });
   }
 }
 
 // ---------------------------------------------------------------- commandes
+let starting = false;
+
 export async function start(): Promise<boolean> {
-  if (state.status === 'recording') return true;
+  if (state.status === 'recording' || state.status === 'paused') return true;
+  // Double appui sur « Démarrer » ou sauvegarde en cours : on ne relance pas tout.
+  if (starting || state.status === 'saving') return false;
+  starting = true;
+  try {
+    return await startNow();
+  } finally {
+    starting = false;
+  }
+}
+
+async function startNow(): Promise<boolean> {
   set({ error: null });
   const fg = await Location.requestForegroundPermissionsAsync();
   if (!fg.granted) {
@@ -222,7 +265,13 @@ export async function start(): Promise<boolean> {
   liveAngle = 0;
   const id = new Date().toISOString().replace(/[:.]/g, '-');
   set({ status: 'recording', sessionId: id, startedAt: Date.now() / 1000, runs: [], liveTurns: 0, elapsed: 0 });
-  await startLocation();
+  try {
+    await startLocation();
+  } catch (e) {
+    set({ status: 'idle', sessionId: null, startedAt: null, error: `GPS indisponible : ${String(e)}` });
+    return false;
+  }
+  timers.forEach(clearInterval);
   timers = [setInterval(tickLive, 250), setInterval(tickRuns, 5000), setInterval(flush, 10000)];
   return true;
 }
@@ -238,7 +287,11 @@ export async function pause() {
   if (state.status !== 'recording') return;
   elapsedBefore += Date.now() / 1000 - resumedAt;
   set({ status: 'paused' });
-  await stopLocation();
+  try {
+    await stopLocation();
+  } catch (e) {
+    set({ error: `GPS : ${String(e)}` });
+  }
   await flush();
 }
 
@@ -246,18 +299,42 @@ export async function resume() {
   if (state.status !== 'paused') return;
   resumedAt = Date.now() / 1000;
   set({ status: 'recording' });
-  await startLocation();
+  try {
+    await startLocation();
+  } catch (e) {
+    set({ error: `GPS indisponible : ${String(e)}` });
+  }
 }
 
 /** Termine la journée : analyse complète, sauvegarde, et renvoie le résumé. */
 export async function stop(): Promise<SessionSummary | null> {
-  if (!state.sessionId || state.status === 'idle') return null;
+  if (!state.sessionId || state.status === 'idle' || state.status === 'saving') return null;
   const id = state.sessionId;
   const startedAt = state.startedAt ?? Date.now() / 1000;
   set({ status: 'saving' });
   timers.forEach(clearInterval);
   timers = [];
-  await stopLocation();
+  try {
+    return await finishSession(id, startedAt);
+  } catch (e) {
+    set({ error: `Analyse ou sauvegarde impossible : ${String(e)}` });
+    return null;
+  } finally {
+    // Quoi qu'il arrive, on ne reste pas bloqué sur « Analyse de ta journée… ».
+    motion = [];
+    gps = [];
+    pendingMotion = [];
+    pendingGps = [];
+    set({ status: 'idle', sessionId: null, startedAt: null, runs: [], liveTurns: 0, elapsed: 0 });
+  }
+}
+
+async function finishSession(id: string, startedAt: number): Promise<SessionSummary> {
+  try {
+    await stopLocation();
+  } catch {
+    // Le GPS est peut-être déjà arrêté : on analyse quand même.
+  }
   await flush();
   let place: string | null = null;
   const first = gps[0];
@@ -271,8 +348,5 @@ export async function stop(): Promise<SessionSummary | null> {
   }
   const summary = analyzeSession(id, startedAt, Date.now() / 1000, place, motion, gps);
   await saveSummary(summary);
-  motion = [];
-  gps = [];
-  set({ status: 'idle', sessionId: null, startedAt: null, runs: [], liveTurns: 0, elapsed: 0 });
   return summary;
 }
