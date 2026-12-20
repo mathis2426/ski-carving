@@ -6,6 +6,7 @@ import './liveEdge.test';
 import './score.test';
 import './day.test';
 import './csv.test';
+import './share.test';
 import { run } from './harness';
 
 run();

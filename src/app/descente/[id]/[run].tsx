@@ -1,13 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Line, Rect } from 'react-native-svg';
+import Svg, { Line, Path, Rect } from 'react-native-svg';
 
 import { RunAnalysis } from '../../../analysis/types';
 import { PisteTrace, SkiAngle } from '../../../components/illustrations';
 import { BackButton, Card, Chevron, Label, Tile } from '../../../components/ui';
 import { useRecorder } from '../../../recording/useRecorder';
 import { useSession } from '../../../storage/useSessions';
+import { runShareText } from '../../../shareText';
 import { C, F, fmtDate, fmtDuration, fmtNum, fmtTime } from '../../../theme';
 
 export default function RunScreen() {
@@ -30,6 +31,7 @@ export default function RunScreen() {
     );
   }
 
+  const share = () => Share.share({ message: runShareText(r, session?.place, idx + 1) }).catch(() => undefined);
   const go = (i: number) => router.setParams({ run: String(i) });
   const avgAll = runs.length ? runs.reduce((s, x) => s + x.score, 0) / runs.length : r.score;
   const delta = Math.round(r.score - avgAll);
@@ -117,6 +119,14 @@ export default function RunScreen() {
         ))}
       </Card>
 
+      <Pressable accessibilityRole="button" accessibilityLabel="Partager le résumé de la descente" onPress={share} style={({ pressed }) => [st.share, pressed && { opacity: 0.85 }]}>
+        <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+          <Path d="M12 15V3 M7 8l5-5 5 5" stroke={C.accent} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" stroke={C.accent} strokeWidth={2} strokeLinecap="round" />
+        </Svg>
+        <Text style={st.shareText}>Partager</Text>
+      </Pressable>
+
       <View style={{ gap: 8 }}>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Tile label="Vitesse max" value={String(r.speedMaxKmh)} unit="km/h" />
@@ -154,5 +164,7 @@ const st = StyleSheet.create({
   angle: { fontFamily: F.display, fontSize: 26, color: C.text, marginTop: 4 },
   gapRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.ridgeBack },
   gapText: { fontFamily: F.semibold, fontSize: 15, color: C.text },
+  share: { minHeight: 52, borderRadius: 26, backgroundColor: C.card, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  shareText: { fontFamily: F.semibold, fontSize: 16, color: C.accent },
   body: { fontFamily: F.regular, fontSize: 15, lineHeight: 22, color: C.text },
 });
