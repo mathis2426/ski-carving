@@ -86,3 +86,31 @@ test('recalibrer remet à zéro', () => {
   // Nouvelle référence = 30° : l'angle doit revenir près de 0.
   between(Math.abs(le.push(pose(I3, 8, 30))), 0, 2, 'angle sur la nouvelle référence');
 });
+
+test('côté inconnu avant le premier virage, connu après, oublié à la recalibration', () => {
+  for (let seed = 1; seed <= 10; seed++) {
+    for (const side of [1, -1]) {
+      const r = rng(seed * 17 + side);
+      const mount = randomMount(r);
+      const le = new LiveEdge();
+      le.calibrate();
+      // Calibration, puis on penche le pied sans tourner (sur place, ou sur le télésiège).
+      for (let i = 0; i < 25 * 6; i++) {
+        const t = i / 25;
+        le.push(pose(mount, t, t < 2 ? 0 : Math.min(30, (t - 2) * 30) * side, 0, r));
+        if (t > 1.6) assert(!le.sideKnown, `graine ${seed} côté ${side} : côté annoncé sans virage (t = ${t.toFixed(1)} s)`);
+      }
+      // Premier virage : on tourne en restant incliné.
+      let knownAt = -1;
+      for (let i = 0; i < 25 * 3; i++) {
+        const t = 6 + i / 25;
+        const a = le.push(pose(mount, t, 40 * side, -0.8 * side, r));
+        if (knownAt < 0 && le.sideKnown) knownAt = t - 6;
+        if (le.sideKnown && t > 7.5) assert(Math.sign(a) === side, `graine ${seed} côté ${side} : mauvais signe une fois le côté connu`);
+      }
+      assert(knownAt >= 0 && knownAt < 1.5, `graine ${seed} côté ${side} : côté connu après ${knownAt.toFixed(2)} s de virage`);
+      le.calibrate();
+      assert(!le.sideKnown, 'côté oublié après recalibration');
+    }
+  }
+});

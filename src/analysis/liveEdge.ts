@@ -24,6 +24,8 @@ export class LiveEdge {
   private axis: [number, number] | null = null;
   /** Durée de la calibration (s) */
   static CALIB_S = 1.5;
+  /** Corrélation inclinaison × lacet à partir de laquelle on sait de quel côté on penche */
+  static SIDE_MIN = 1;
 
   /** Lance (ou relance) la calibration sur les prochains échantillons. */
   calibrate() {
@@ -36,6 +38,14 @@ export class LiveEdge {
 
   get calibrating() {
     return this.ref == null;
+  }
+
+  /**
+   * true quand le signe de l'angle est fiable (gauche / droite) : il faut avoir vu l'axe de roulis
+   * et au moins un vrai virage. Avant, l'angle n'est qu'une inclinaison sans côté.
+   */
+  get sideKnown() {
+    return this.ref != null && this.axis != null && Math.abs(this.corr) > LiveEdge.SIDE_MIN;
   }
 
   /** Ajoute un échantillon et renvoie l'angle actuel en degrés (positif à droite). */

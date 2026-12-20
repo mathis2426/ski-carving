@@ -31,6 +31,8 @@ export type RecorderState = {
   gpsAccuracy: number | null;
   /** Inclinaison latérale actuelle (degrés, positive à droite) */
   liveEdge: number;
+  /** false tant que le côté (gauche / droite) de l'inclinaison n'est pas connu (avant le premier virage) */
+  liveSideKnown: boolean;
   /** true pendant la calibration « skis à plat » */
   calibrating: boolean;
   speedKmh: number;
@@ -52,6 +54,7 @@ let state: RecorderState = {
   gpsReady: false,
   gpsAccuracy: null,
   liveEdge: 0,
+  liveSideKnown: false,
   calibrating: false,
   speedKmh: 0,
   runs: [],
@@ -199,7 +202,7 @@ function tickLive() {
   const sensorSilentS = silent >= 3 ? silent : 0;
   // Calibration terminée : on peut partir.
   if (state.calibrating && !calibrating) buzz('success');
-  set({ elapsed, activity: currentActivity(gps), liveEdge: liveAngle, calibrating, sensorSilentS });
+  set({ elapsed, activity: currentActivity(gps), liveEdge: liveAngle, liveSideKnown: liveEdge.sideKnown, calibrating, sensorSilentS });
 }
 
 function tickRuns() {
@@ -294,7 +297,7 @@ async function startNow(): Promise<boolean> {
   liveEdge.calibrate();
   liveAngle = 0;
   const id = new Date().toISOString().replace(/[:.]/g, '-');
-  set({ status: 'recording', sessionId: id, startedAt: Date.now() / 1000, runs: [], liveTurns: 0, elapsed: 0, calibrating: true, liveEdge: 0 });
+  set({ status: 'recording', sessionId: id, startedAt: Date.now() / 1000, runs: [], liveTurns: 0, elapsed: 0, calibrating: true, liveEdge: 0, liveSideKnown: false });
   try {
     await startLocation();
   } catch (e) {
@@ -310,7 +313,7 @@ async function startNow(): Promise<boolean> {
 export function recalibrate() {
   liveEdge.calibrate();
   liveAngle = 0;
-  set({ calibrating: true, liveEdge: 0 });
+  set({ calibrating: true, liveEdge: 0, liveSideKnown: false });
 }
 
 export async function pause() {

@@ -189,8 +189,10 @@ export default function Session() {
               : rec.calibrating
                 ? 'Calibration : reste immobile, skis à plat…'
                 : Math.abs(edge) < 5
-                ? 'ski à plat'
-                : `sur la carre ${edge > 0 ? 'droite' : 'gauche'}`}
+                  ? 'ski à plat'
+                  : rec.liveSideKnown
+                    ? `sur la carre ${edge > 0 ? 'droite' : 'gauche'}`
+                    : 'inclinaison'}
           </Text>
         </View>
         <Pressable accessibilityRole="button" onPress={recalibrate} style={st.calib} hitSlop={6}>
