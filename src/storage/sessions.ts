@@ -62,6 +62,9 @@ export async function renameSession(id: string, place: string) {
   await saveSummary({ ...s, place: cleanPlace(place) });
 }
 
+/** true si la sortie a un résumé (summary.json). */
+export const hasSummary = (id: string) => new File(root(), id, 'summary.json').exists;
+
 /** Sorties dont l'enregistrement a été interrompu : des CSV, mais pas de summary.json. */
 export function orphanSessions(): { id: string; motion: File | null; gps: File | null }[] {
   const out: { id: string; motion: File | null; gps: File | null }[] = [];

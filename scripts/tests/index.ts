@@ -7,6 +7,7 @@ import './score.test';
 import './day.test';
 import './csv.test';
 import './share.test';
+import './recovery.test';
 import { run } from './harness';
 
 run();

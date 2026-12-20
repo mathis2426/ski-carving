@@ -2,52 +2,36 @@ import * as Location from 'expo-location';
 
 import { SessionSummary } from '../analysis/types';
 import { getState } from '../recording/recorder';
-import { rebuildSummary } from './csv';
-import { deleteSession, orphanSessions, saveSummary } from './sessions';
+import { firstGpsPoint, recoverOrphans } from './recoverCore';
+import { deleteSession, hasSummary, orphanSessions, saveSummary } from './sessions';
 
 async function placeOf(gpsText: string): Promise<string | null> {
-  // Premier point GPS lisible, sans relire tout le fichier.
-  const line = gpsText.split('\n', 3)[1];
-  const [, lat, lon] = (line ?? '').split(',').map(Number);
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  const p = firstGpsPoint(gpsText);
+  if (!p) return null;
   try {
     const perm = await Location.getForegroundPermissionsAsync();
     if (!perm.granted) return null;
-    const [addr] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lon });
+    const [addr] = await Location.reverseGeocodeAsync({ latitude: p.lat, longitude: p.lon });
     return addr?.city ?? addr?.subregion ?? addr?.region ?? null;
   } catch {
     return null;
   }
 }
 
-async function recoverAll(): Promise<SessionSummary[]> {
-  const out: SessionSummary[] = [];
-  let orphans: ReturnType<typeof orphanSessions> = [];
-  try {
-    orphans = orphanSessions();
-  } catch {
-    return out;
-  }
-  for (const o of orphans) {
-    // Jamais la sortie en cours d'enregistrement.
-    if (o.id === getState().sessionId) continue;
-    try {
-      const motionText = o.motion ? await o.motion.text() : '';
-      const gpsText = o.gps ? await o.gps.text() : '';
-      const summary = rebuildSummary(o.id, motionText, gpsText, await placeOf(gpsText));
-      if (!summary) {
-        // Fichiers vides (plantage juste après « Démarrer ») : rien à récupérer.
-        deleteSession(o.id);
-        continue;
-      }
-      await saveSummary(summary);
-      out.push(summary);
-    } catch {
-      // On réessaiera au prochain lancement.
-    }
-  }
-  return out;
-}
+const recoverAll = (): Promise<SessionSummary[]> =>
+  recoverOrphans({
+    orphans: () =>
+      orphanSessions().map((o) => ({
+        id: o.id,
+        read: async () => ({ motion: o.motion ? await o.motion.text() : '', gps: o.gps ? await o.gps.text() : '' }),
+      })),
+    // Jamais la sortie en cours d'enregistrement (ni en pause, ni en cours de sauvegarde).
+    isActive: (id) => id === getState().sessionId,
+    hasSummary,
+    placeOf,
+    save: saveSummary,
+    remove: deleteSession,
+  });
 
 let once: Promise<SessionSummary[]> | null = null;
 
