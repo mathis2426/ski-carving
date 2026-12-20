@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "Ski Carving",
+    "slug": "ski-carving",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.mathis2426.skicarving",
+      "infoPlist": {
+        "NSMotionUsageDescription": "L'app lit les capteurs de mouvement de tes AirPods et de ton iPhone pour analyser tes virages."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

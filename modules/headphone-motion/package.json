@@ -1,0 +1,9 @@
+{
+  "name": "headphone-motion",
+  "version": "0.1.0",
+  "description": "Lit les capteurs de mouvement des AirPods (CMHeadphoneMotionManager)",
+  "main": "index.ts",
+  "license": "MIT",
+  "author": "mathis2426",
+  "homepage": "https://github.com/mathis2426/ski-carving"
+}
