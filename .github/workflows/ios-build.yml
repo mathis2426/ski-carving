@@ -31,6 +31,9 @@ jobs:
       - name: Installer les dépendances
         run: npm ci
 
+      - name: Tests (analyse, CSV, partage)
+        run: npm test
+
       - name: Générer le projet iOS (expo prebuild + pod install)
         run: npx expo prebuild --platform ios --clean
 

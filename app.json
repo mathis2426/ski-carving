@@ -32,6 +32,7 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "L'app utilise le GPS pour découper tes descentes et mesurer ta vitesse.",
+          "locationAlwaysPermission": "Choisis « Toujours » pour que l'enregistrement de tes descentes continue quand ton iPhone est verrouillé dans ta poche.",
           "locationAlwaysAndWhenInUsePermission": "Choisis « Toujours » pour que l'enregistrement continue quand ton iPhone est verrouillé dans ta poche.",
           "isIosBackgroundLocationEnabled": true
         }
